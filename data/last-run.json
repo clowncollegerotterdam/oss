@@ -1,0 +1,71 @@
+{
+  "when": "2026-12-07T15:56:16.352Z",
+  "durationMs": 139951,
+  "version": "12.6",
+  "ok": true,
+  "changed": true,
+  "topics": 103,
+  "newEvents": 2,
+  "sources": {
+    "megathreads": {
+      "ok": 2,
+      "fail": 0,
+      "lastErr": ""
+    },
+    "tracker": {
+      "ok": 1,
+      "fail": 8,
+      "lastErr": "HTTP 403"
+    },
+    "feeds": {
+      "ok": 2,
+      "fail": 0,
+      "lastErr": ""
+    },
+    "supplier": {
+      "ok": 0,
+      "fail": 28,
+      "lastErr": "HTTP 403"
+    },
+    "firmware": {
+      "ok": 6,
+      "fail": 0,
+      "lastErr": ""
+    },
+    "mijn-portal": {
+      "ok": 0,
+      "fail": 1,
+      "lastErr": "fetch failed"
+    },
+    "sitemap": {
+      "ok": 1,
+      "fail": 0,
+      "lastErr": ""
+    },
+    "pingscope": {
+      "ok": 2,
+      "fail": 0,
+      "lastErr": ""
+    },
+    "power-grid": {
+      "ok": 11,
+      "fail": 9,
+      "lastErr": ""
+    },
+    "fiber-rss": {
+      "ok": 1,
+      "fail": 0,
+      "lastErr": ""
+    },
+    "smokeping": {
+      "ok": 4,
+      "fail": 0,
+      "lastErr": ""
+    },
+    "official-updates": {
+      "ok": 1,
+      "fail": 0,
+      "lastErr": ""
+    }
+  }
+}
