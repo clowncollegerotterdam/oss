@@ -163,6 +163,7 @@ button {
 }
 
 /* Page layout. */
+.accent { color: var(--primary); }
 body > * { max-width: 52rem; margin-inline: auto; padding-inline: 1.5rem; }
 header { padding-top: 1.5rem; }
 main { padding-top: 1.5rem; }

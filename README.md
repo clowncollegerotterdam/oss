@@ -1,4 +1,4 @@
-# Odido store finder
+# Odido Store Searcher
 
 A static page that finds the nearest Odido shop or partner store. Search by postcode, address,
 place, or store name at <https://clowncollegerotterdam.github.io/oss/>.

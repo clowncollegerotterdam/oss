@@ -1,4 +1,4 @@
-/** Store finder page: searches while you type, and draws the results. */
+/** Store searcher page: searches while you type, and draws the results. */
 import {Places, findPostcode} from './places.js';
 import {
   buildIndex, describeWeek, distanceKm, dutchClock, holidayName, openingStatus, searchText,
