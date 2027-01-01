@@ -68,6 +68,13 @@ export class Places {
     return null;
   }
 
+  /** Returns the town whose center is closest to a point. */
+  nearest({lat, lon}) {
+    // A degree of longitude is about 0.61 degrees of latitude in this country.
+    const distance = (town) => (town.lat - lat) ** 2 + ((town.lon - lon) * 0.61) ** 2;
+    return this.towns.reduce((best, town) => distance(town) < distance(best) ? town : best);
+  }
+
   /** Lists the largest towns that start with the text. */
   suggest(text) {
     const start = normalizeTown(text);
