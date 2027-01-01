@@ -19,3 +19,8 @@ The site is static: it has no accounts, cookies, server code, or third-party scr
 
 GitHub Pages doesn't support custom response headers, so the policy is in a `<meta>` element.
 That can't set `frame-ancestors`; the page has no actions that clickjacking could abuse.
+
+## Accessibility
+
+The page aims for WCAG 2.2 level AA. Check changes with [axe-core](https://github.com/dequelabs/axe-core)
+in the light and the dark theme, and use the page with only a keyboard.

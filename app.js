@@ -60,22 +60,37 @@ function formatDistance(km) {
   return km < 1 ? `${Math.round(km * 10) * 100} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`;
 }
 
-/** Creates a button that copies a phone number, and says so. */
-function copyButton(phone) {
-  const button = el('button', {type: 'button', className: 'text-button', textContent: 'Copy number'});
-  button.setAttribute('aria-label', `Copy ${phone}`);
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const COPY_ICON = 'M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h11a2 2 0 0 0 ' +
+    '2-2V7a2 2 0 0 0-2-2m0 16H8V7h11z';
+
+/** Shows a phone number with a button that copies it, and says so. */
+function renderPhone(store) {
+  const icon = document.createElementNS(SVG_NS, 'svg');
+  const path = document.createElementNS(SVG_NS, 'path');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', COPY_ICON);
+  icon.append(path);
+  const text = el('span', {textContent: 'Copy number'});
+  const button = el('button', {type: 'button', className: 'tonal-button copy'}, icon, text);
+  button.setAttribute('aria-label', `Copy number ${store.phone}`);
   button.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(phone);
-      button.textContent = 'Copied';
+      await navigator.clipboard.writeText(store.phone);
+      text.textContent = 'Copied';
     } catch {
-      button.textContent = 'Copy failed';
+      text.textContent = 'Copy failed';
     }
+    byId('copied').textContent = text.textContent;
     setTimeout(() => {
-      button.textContent = 'Copy number';
+      text.textContent = 'Copy number';
+      byId('copied').textContent = '';
     }, COPIED_MS);
   });
-  return button;
+  return el('p', {className: 'contact wide'}, el('b', {textContent: store.phone}), button,
+      store.phoneFrom && el('span', {className: 'body-medium muted',
+        textContent: `Listed on ${store.phoneFrom}`}));
 }
 
 /** Writes when a closed store opens, such as "tomorrow at 10:00". */
@@ -128,6 +143,7 @@ function renderCard({store, km, status}, clock) {
       el('h2', {className: 'title-medium wide', textContent: displayName(store)}),
       el('p', {className: 'body-medium wide', textContent: address}),
       el('p', {className: `state label-large wide ${style}`, textContent: text}),
+      store.phone && renderPhone(store),
       store.hours && el('p', {className: 'hours body-medium wide',
         textContent: describeWeek(store.hours)}),
       ...notes.map((note) => el('p', {className: 'body-medium muted wide', textContent: note})),
@@ -136,8 +152,7 @@ function renderCard({store, km, status}, clock) {
             (isOld ? '. They can be out of date, so call first' : '')}),
       el('p', {className: 'links wide'},
           link(`https://www.google.com/maps/dir/?api=1&destination=${destination}`, 'Directions'),
-          store.phone && link(`tel:+31${store.phone.replace(/\D/g, '').slice(1)}`, store.phone),
-          store.phone && copyButton(store.phone),
+          store.phone && link(`tel:+31${store.phone.replace(/\D/g, '').slice(1)}`, 'Call'),
           store.email && link(`mailto:${store.email}`, store.email),
           store.url && link(store.url, 'Store page')));
 }
@@ -349,7 +364,9 @@ function bindEvents() {
   });
   addEventListener('hashchange', searchFromHash);
   bindChipGroups();
-  setInterval(render, REFRESH_MS);
+  // Opening hours change with the time, but a hidden tab can wait.
+  setInterval(() => document.hidden || render(), REFRESH_MS);
+  document.addEventListener('visibilitychange', () => document.hidden || render());
 }
 
 function searchFromHash() {

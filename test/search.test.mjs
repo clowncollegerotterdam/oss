@@ -44,7 +44,6 @@ test('finds towns and postcode areas offline', () => {
   assert.equal(places.town('Hengelo').province, 'Overijssel');
   assert.equal(places.townInside('kalverstraat 25 amsterdam').town, 'Amsterdam');
   assert.equal(places.townInside('Alphen aan den Rijn Julianastraat 3').town, 'Alphen aan den Rijn');
-  assert.equal(places.suggest('zwo')[0].town, 'Zwolle');
 });
 
 test('agrees with the location of almost every store', () => {
@@ -156,7 +155,7 @@ test('formats Dutch phone numbers without repeating digits', () => {
 
 test('published data is complete and has no internal fields', () => {
   const allowed = new Set(['id', 'kind', 'name', 'aka', 'street', 'postcode', 'city',
-    'lat', 'lon', 'url', 'phone', 'email', 'hours', 'hoursFrom', 'closed', 'research',
+    'lat', 'lon', 'url', 'phone', 'phoneFrom', 'email', 'hours', 'hoursFrom', 'closed', 'research',
     'notes', 'address', 'mergedIds']);
   const ids = new Set();
   for (const store of data.stores) {
@@ -170,7 +169,11 @@ test('published data is complete and has no internal fields', () => {
     for (const day of Object.values(store.hours ?? {})) {
       for (const span of day ?? []) assert.match(span, /^\d\d:\d\d-\d\d:\d\d$/);
     }
-    if (store.kind === 'shop') assert.ok(!store.email && !store.phone, store.id);
+    // The number of a shop must come from a public listing, never from a table.
+    if (store.kind === 'shop') {
+      assert.ok(!store.email, store.id);
+      assert.equal(Boolean(store.phone), store.phoneFrom === 'openingstijden.nl', store.id);
+    }
   }
   assert.doesNotMatch(JSON.stringify(data),
       /@(odido|t-mobile)\.nl|payglop|moonwalk|plantId|DealerCode/i);

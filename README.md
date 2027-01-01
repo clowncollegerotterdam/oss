@@ -32,6 +32,8 @@ to make distances exact. Streets and house numbers are never sent.
 - **Addresses**: checked against the national address register through
   [PDOK](https://www.pdok.nl/). The card says so if the two disagree.
 - **Hours, phone, and email**: the odido.nl shop page, the partner's own page, or a public listing.
+  Odido publishes no phone numbers of its shops, so those come from openingstijden.nl, and only if
+  the listing has the same postcode.
   Each record has its source and the date of the last check.
 
 Don't add dealer codes, internal mailboxes, staff names, or other data from internal tables. A test
@@ -66,5 +68,5 @@ python3 -m http.server
 
 Then open <http://localhost:8000>. The page can't load its data from a `file://` address.
 
-`places.js` and `data/places.json` are the same files as in
-[occ](https://github.com/clowncollegerotterdam/occ), which refreshes the data every month.
+`data/places.json` comes from [occ](https://github.com/clowncollegerotterdam/occ), which refreshes it
+every month.

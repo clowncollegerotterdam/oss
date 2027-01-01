@@ -7,7 +7,6 @@
 const ALIASES = {
   'den haag': 's gravenhage', 'the hague': 's gravenhage', 'den bosch': 's hertogenbosch',
 };
-const MAX_SUGGESTIONS = 6;
 /** House-number range that "1012 NX 25" can add after the postcode. */
 const FULL_POSTCODE = /(?:^|[\s,])([1-9]\d{3})\s?([a-z]{2})(?=$|[\s,])/i;
 const AREA_ONLY = /^([1-9]\d{3})(?: ?[a-z])?$/i;
@@ -66,19 +65,5 @@ export class Places {
       if (town) return town;
     }
     return null;
-  }
-
-  /** Returns the town whose center is closest to a point. */
-  nearest({lat, lon}) {
-    // A degree of longitude is about 0.61 degrees of latitude in this country.
-    const distance = (town) => (town.lat - lat) ** 2 + ((town.lon - lon) * 0.61) ** 2;
-    return this.towns.reduce((best, town) => distance(town) < distance(best) ? town : best);
-  }
-
-  /** Lists the largest towns that start with the text. */
-  suggest(text) {
-    const start = normalizeTown(text);
-    return start.length < 2 ? [] : this.towns.filter((town) => town.key.startsWith(start))
-        .sort((a, b) => b.size - a.size).slice(0, MAX_SUGGESTIONS);
   }
 }

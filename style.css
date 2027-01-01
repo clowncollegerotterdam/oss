@@ -1,29 +1,18 @@
 :root {
   color-scheme: light dark;
-  --primary: light-dark(#8e4d31, #ffb598);
-  --on-primary: light-dark(#ffffff, #552008);
-  --primary-container: light-dark(#ffdbce, #71361c);
-  --on-primary-container: light-dark(#71361c, #ffdbce);
-  --secondary-container: light-dark(#ffdbce, #5d4035);
-  --on-secondary-container: light-dark(#5d4035, #ffdbce);
-  --tertiary: light-dark(#685f30, #d4c78e);
-  --tertiary-container: light-dark(#f1e3a8, #4f471b);
-  --on-tertiary-container: light-dark(#4f471b, #f1e3a8);
-  --error: light-dark(#ba1a1a, #ffb4ab);
-  --error-container: light-dark(#ffdad6, #93000a);
-  --on-error-container: light-dark(#93000a, #ffdad6);
-  --surface: light-dark(#fff8f6, #1a110e);
-  --on-surface: light-dark(#231a16, #f1dfd9);
-  --on-surface-variant: light-dark(#53433e, #d8c2ba);
-  --surface-container-lowest: light-dark(#ffffff, #140c09);
-  --surface-container-low: light-dark(#fff1ec, #231a16);
-  --surface-container: light-dark(#fceae4, #271e1a);
-  --surface-container-high: light-dark(#f6e4de, #322824);
-  --surface-container-highest: light-dark(#f1dfd9, #3d322f);
-  --outline: light-dark(#85736d, #a08d86);
-  --outline-variant: light-dark(#d8c2ba, #53433e);
-  --inverse-surface: light-dark(#382e2a, #f1dfd9);
-  --inverse-on-surface: light-dark(#ffede7, #382e2a);
+  --primary: light-dark(#006875, #82d3e1);
+  --on-primary: light-dark(#ffffff, #00363d);
+  --secondary-container: light-dark(#cde7ec, #334b4f);
+  --on-secondary-container: light-dark(#334b4f, #cde7ec);
+  --surface: light-dark(#f5fafc, #0e1416);
+  --on-surface: light-dark(#171d1e, #dee3e5);
+  --on-surface-variant: light-dark(#3f484a, #bfc8ca);
+  --surface-container-low: light-dark(#eff5f6, #171d1e);
+  --surface-container: light-dark(#e9eff0, #1b2122);
+  --surface-container-high: light-dark(#e3e9ea, #252b2c);
+  --surface-container-highest: light-dark(#dee3e5, #303637);
+  --outline: light-dark(#6f797b, #899294);
+  --outline-variant: light-dark(#bfc8ca, #3f484a);
   --success: light-dark(#2b6a3f, #93d5a2);
   --success-container: light-dark(#aef2bc, #0e5129);
   --on-success-container: light-dark(#0e5129, #aef2bc);
@@ -33,7 +22,6 @@
 
   --shape-small: .5rem;
   --shape-medium: .75rem;
-  --shape-large: 1rem;
   --shape-full: 999rem;
 }
 
@@ -53,7 +41,6 @@ a { color: var(--primary); }
 
 /* Type scale: headline, title, body, and label. */
 .headline { font-size: 1.75rem; line-height: 2.25rem; font-weight: 400; }
-.title-large { font-size: 1.375rem; line-height: 1.75rem; font-weight: 400; }
 .title-medium { font-size: 1rem; line-height: 1.5rem; font-weight: 500; letter-spacing: .01em; }
 .body-medium { font-size: .875rem; line-height: 1.25rem; letter-spacing: .015em; }
 .label-large { font-size: .875rem; line-height: 1.25rem; font-weight: 500; letter-spacing: .006em; }
@@ -61,6 +48,7 @@ a { color: var(--primary); }
 
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .skip { position: absolute; left: -999rem; }
 .skip:focus { left: 1rem; top: 1rem; z-index: 2; padding: 1rem; background: var(--surface-container-high); }
 
@@ -206,6 +194,10 @@ main { padding-top: 1.5rem; }
 .card .kind { justify-self: start; padding: .125rem .75rem; border-radius: var(--shape-full); }
 .card.shop .kind { background: var(--primary); color: var(--on-primary); }
 .card.partner .kind { border: 1px solid var(--outline); color: var(--on-surface-variant); }
+.card .contact { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
+.card .contact b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.copy { gap: .5rem; min-height: 2.25rem; padding: 0 1rem; }
+.copy svg { width: 1.125rem; height: 1.125rem; fill: currentColor; }
 .card .links { display: flex; flex-wrap: wrap; margin: .25rem -.75rem -.5rem; }
 
 .state { justify-self: start; margin: .5rem 0; padding: .25rem .75rem; border-radius: var(--shape-small); background: var(--surface-container-highest); }

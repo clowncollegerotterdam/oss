@@ -20,7 +20,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
-  DAYS, distanceKm, htmlToText, isSameBusiness, mergeWeek, normalizePostcode,
+  DAYS, distanceKm, formatPhone, htmlToText, isSameBusiness, mergeWeek, normalizePostcode,
   parseOdidoHours, parseWeek, splitAddressLine,
 } from './lib.mjs';
 
@@ -46,6 +46,11 @@ const MAX_HOURS_AGE_MS = 365 * 86_400_000;
 /** A run with more failures than this is not published. */
 const MAX_FAILED = 0.2;
 const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+
+/** Lists a phone number per Odido shop; odido.nl itself has none. */
+const LISTING_URL = 'https://www.openingstijden.nl/Odido';
+/** The listing uses the everyday names of these towns. */
+const LISTING_TOWNS = {'\'s-Gravenhage': 'Den Haag', '\'s-Hertogenbosch': 'Den Bosch'};
 
 const today = new Date().toISOString().slice(0, 10);
 const cacheDir = process.argv.find((arg) => arg.startsWith('--cache='))?.slice(8);
@@ -159,6 +164,22 @@ async function refreshFromPage(store) {
   if (!emails.has(store.email?.toLowerCase())) delete store.email;
 }
 
+/**
+ * Gets the public phone number of an official shop. The listing has to be about
+ * the same address: its postcode must be equal.
+ */
+async function refreshShopPhone(store) {
+  const slug = (text) => text.normalize('NFD').replace(/\p{M}|['.]/gu, '').trim()
+      .replace(/(\d) ([A-Za-z])$/, '$1$2').replace(/\s+/g, '-');
+  const url = `${LISTING_URL}/${slug(LISTING_TOWNS[store.city] ?? store.city)}/${slug(store.street)}/`;
+  const html = await fetchText(url);
+  const field = (name) => new RegExp(`"${name}": *"([^"]+)"`).exec(html)?.[1];
+  const phone = formatPhone(field('telephone'));
+  if (!phone || normalizePostcode(field('postalCode')) !== store.postcode) return;
+  store.phone = phone;
+  store.phoneFrom = 'openingstijden.nl';
+}
+
 /** Folds entries that are the same counter into one card. */
 function mergeDuplicates(stores) {
   // Confirmed addresses go first, so that they survive a merge.
@@ -232,6 +253,7 @@ async function main() {
       lon: entry.Longitude,
       url: entry.TShopUrl ?? old.url,
       phone: old.phone,
+      phoneFrom: old.phoneFrom,
       email: old.email,
       hours: old.hours ?? null,
       hoursFrom: old.hoursFrom,
@@ -270,6 +292,9 @@ async function main() {
       }
     })),
   ]);
+  // After the addresses, because the postcode has to be right.
+  await forEachLimited(stores.filter((store) => store.kind === 'shop'), 4,
+      attempt(refreshShopPhone));
   if (problems.length > stores.length * MAX_FAILED) {
     throw new Error(`${problems.length} checks failed. Nothing was changed.\n${
       problems.slice(0, 10).join('\n')}`);
