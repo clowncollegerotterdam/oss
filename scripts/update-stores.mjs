@@ -41,6 +41,10 @@ const SAME_STORE_KM = 0.3;
 /** Refuse to publish when the list shrinks by more than this. */
 const MAX_SHRINK = 0.1;
 const PARTNER_FLAG = 2;
+/** Hours that no page confirmed for this long are dropped. */
+const MAX_HOURS_AGE_MS = 365 * 86_400_000;
+/** A run with more failures than this is not published. */
+const MAX_FAILED = 0.2;
 const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 const today = new Date().toISOString().slice(0, 10);
@@ -73,7 +77,9 @@ async function fetchText(url) {
     }
     const retryable = response.status === 429 || response.status >= 500;
     if (!retryable || attempt >= MAX_ATTEMPTS) {
-      throw new Error(`HTTP ${response.status}: ${url}`);
+      const error = new Error(`HTTP ${response.status}: ${url}`);
+      error.gone = response.status === 404 || response.status === 410;
+      throw error;
     }
     const waitSeconds = Number(response.headers.get('retry-after')) || 15;
     nextSlot.set(host, Date.now() + (Math.min(waitSeconds, 120) + 1) * 1000);
@@ -124,6 +130,16 @@ async function verifyAddress(store) {
     store.lon = Number(lon.toFixed(6));
     store.address = 'corrected';
   }
+}
+
+/** Reuses the previous result if the address register does not answer. */
+function keepAddress(store, old) {
+  if (!old || old.street !== store.street) {
+    store.address = 'unconfirmed';
+    return;
+  }
+  for (const field of ['postcode', 'city', 'lat', 'lon', 'address']) store[field] = old[field];
+  store.notes.push(...old.notes.filter((note) => note.includes('odido.nl')));
 }
 
 /** Re-reads hours, phone, and email from the store's own page. */
@@ -237,11 +253,37 @@ async function main() {
     }
   };
   await Promise.all([
-    forEachLimited(stores, 6, attempt(verifyAddress)),
-    forEachLimited(stores.filter((store) => store.url), 8, attempt(refreshFromPage)),
+    forEachLimited(stores, 6, attempt(async (store) => {
+      try {
+        await verifyAddress(store);
+      } catch (error) {
+        keepAddress(store, known.get(store.id));
+        throw error;
+      }
+    })),
+    forEachLimited(stores.filter((store) => store.url), 8, attempt(async (store) => {
+      try {
+        await refreshFromPage(store);
+      } catch (error) {
+        if (error.gone) store.url = undefined;
+        throw error;
+      }
+    })),
   ]);
+  if (problems.length > stores.length * MAX_FAILED) {
+    throw new Error(`${problems.length} checks failed. Nothing was changed.\n${
+      problems.slice(0, 10).join('\n')}`);
+  }
+  for (const store of stores) {
+    if (store.hours && Date.now() - Date.parse(store.hoursFrom?.checked) > MAX_HOURS_AGE_MS) {
+      store.hours = null;
+      store.hoursFrom = undefined;
+    }
+  }
+  // Two shops are not in the feed. They go when their own page goes.
+  const present = stores.filter((store) => !store.id.startsWith('x') || store.url);
 
-  const merged = mergeDuplicates(stores)
+  const merged = mergeDuplicates(present)
       .sort((a, b) => a.name.localeCompare(b.name, 'nl') || a.id.localeCompare(b.id));
   const output = {updated: today, listed: listed.length, stores: merged};
   // One record per line keeps the diff of a monthly update readable.

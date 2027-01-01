@@ -144,6 +144,22 @@ export function distanceKm(a, b) {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
 }
 
+/**
+ * Summarizes the stores that are nearest, so that "open first" can't hide that
+ * the closest one is closed.
+ * @param {!Array<{status: {state: string}}>} rows Stores, nearest first.
+ * @return {?{closed: number, total: number, closest: !Object}} Null if all of
+ *     them may be open.
+ */
+export function summarizeClosed(rows, limit) {
+  const nearest = rows.slice(0, limit);
+  const isClosed = ({status}) => status.state === 'closed' || status.state === 'gone';
+  const closed = nearest.filter(isClosed);
+  return closed.length ?
+    {closed: closed.length, total: nearest.length, closest: closed[0],
+      isNearest: closed[0] === nearest[0]} : null;
+}
+
 /** Returns the Dutch wall clock as a weekday index (Monday is 0) and minutes. */
 export function dutchClock(date) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {

@@ -178,7 +178,8 @@ main { padding-top: 1.5rem; }
 
 #filters { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1rem; }
 
-#holiday {
+/* Banners below the search bar. */
+.banner {
   margin-top: .5rem;
   padding: 1rem;
   border-radius: var(--shape-medium);
@@ -201,6 +202,9 @@ main { padding-top: 1.5rem; }
 .card .wide { grid-column: 1 / -1; }
 .card .end { text-align: right; }
 .card .hours { font-variant-numeric: tabular-nums; }
+.card .kind { justify-self: start; padding: .125rem .75rem; border-radius: var(--shape-full); }
+.card.shop .kind { background: var(--primary); color: var(--on-primary); }
+.card.partner .kind { border: 1px solid var(--outline); color: var(--on-surface-variant); }
 .card .links { display: flex; flex-wrap: wrap; margin: .25rem -.75rem -.5rem; }
 
 .state { justify-self: start; margin: .5rem 0; padding: .25rem .75rem; border-radius: var(--shape-small); background: var(--surface-container-highest); }
@@ -215,3 +219,5 @@ footer p + p { margin-top: .5rem; }
   body > * { padding-inline: 1rem; }
   #search-area { position: static; margin-inline: -1rem; padding-inline: 1rem; }
 }
+
+#closed { background: var(--secondary-container); color: var(--on-secondary-container); }

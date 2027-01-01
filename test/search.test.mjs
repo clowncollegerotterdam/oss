@@ -7,7 +7,22 @@ import * as lib from '../scripts/lib.mjs';
 
 const data = JSON.parse(
     fs.readFileSync(new URL('../data/stores.json', import.meta.url), 'utf8'));
-const index = search.buildIndex(data.stores);
+
+/** Made-up stores, so that a shop that closes can't break these tests. */
+const FIXTURE = [
+  ['Media Markt Alkmaar', 'Noorderkade 1027', '1823CJ', 'Alkmaar'],
+  ['Alkmaar', 'Langestraat 33', '1811JB', 'Alkmaar', 'shop'],
+  ['Phone House Ermelo', 'Stationsstraat 62', '3851NH', 'Ermelo'],
+  ['Telecombinatie Gouda', 'Kleiweg 5', '2801GA', 'Gouda'],
+  ['Zwolle', 'Diezerstraat 1', '8011RA', 'Zwolle', 'shop'],
+  ['Media Markt Zwolle', 'Oosterlaan 1', '8011GA', 'Zwolle'],
+  ['Telefoonhuis', 'Zwolsestraat 8', '8101AC', 'Raalte'],
+  ['Ritel Goes', 'Lange Kerkstraat 2', '4461JH', 'Goes'],
+  ['Ritel Tilburg', 'Heuvelstraat 9', '5038AA', 'Tilburg'],
+  ['Groningen', 'Herestraat 50', '9711LM', 'Groningen', 'shop'],
+].map(([name, street, postcode, city, kind = 'partner']) => (
+  {name, street, postcode, city, kind, aka: []}));
+const index = search.buildIndex(FIXTURE);
 const top = (query) => search.searchText(index, query).matches[0]?.store;
 
 const places = new Places(JSON.parse(
@@ -57,7 +72,7 @@ test('finds stores by name, street, synonym, and typo', () => {
 test('combines a store name with a nearby place', () => {
   const split = search.splitNameAndPlace(index, 'Ritel Groningen');
   assert.equal(split.place, 'groningen');
-  assert.ok(split.stores.length > 5);
+  assert.equal(split.stores.length, 2);
   assert.ok(split.stores.every((store) => /ritel/i.test(store.name + store.aka)));
   assert.equal(search.splitNameAndPlace(index, 'Groningen'), null);
 });
@@ -70,7 +85,11 @@ test('matches house numbers exactly', () => {
 test('knows Dutch holidays', () => {
   assert.equal(search.holidayName(new Date('2027-01-01T12:00:00Z')), 'New Year’s Day');
   assert.equal(search.holidayName(new Date('2027-03-29T12:00:00Z')), 'Easter Monday');
-  assert.equal(search.holidayName(new Date('2027-01-05T12:00:00Z')), undefined);
+  // The notice has to go by itself at midnight in the Netherlands, in any year.
+  assert.equal(search.holidayName(new Date('2027-01-01T22:59:00Z')), 'New Year’s Day');
+  assert.equal(search.holidayName(new Date('2027-01-01T23:01:00Z')), undefined);
+  assert.equal(search.holidayName(new Date('2035-03-26T12:00:00Z')), 'Easter Monday');
+  assert.equal(search.holidayName(new Date('2041-05-30T12:00:00Z')), 'Ascension Day');
 });
 
 test('recognizes the start of a town name', () => {
@@ -94,6 +113,16 @@ test('calculates opening status across breaks and days', () => {
   assert.deepEqual(at(0, 1100), {state: 'closed', opens: '10:00', inDays: 2});
   assert.equal(at(3, 600).state, 'unknown');
   assert.equal(search.openingStatus({closed: true}, {day: 0, minutes: 0}).state, 'gone');
+});
+
+test('tells how many nearby stores are closed', () => {
+  const row = (name, state) => ({store: {name}, status: {state}});
+  const summary = search.summarizeClosed(
+      [row('a', 'open'), row('b', 'closed'), row('c', 'unknown'), row('d', 'closed')], 3);
+  assert.deepEqual([summary.closed, summary.total, summary.closest.store.name, summary.isNearest],
+      [1, 3, 'b', false]);
+  assert.equal(search.summarizeClosed([row('a', 'closed')], 3).isNearest, true);
+  assert.equal(search.summarizeClosed([row('a', 'open')], 3), null);
 });
 
 test('uses Dutch time in winter and summer', () => {

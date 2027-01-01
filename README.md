@@ -15,6 +15,9 @@ This is not an official Odido product.
 | `phonehouse ede` | The store with that name; one typo per word is fine |
 | `ritel groningen` | Ritel stores, nearest to Groningen first |
 
+The page shows official Odido shops first. Choose **Partners** or **Both** to see the rest. If the
+name of a partner is typed, that partner appears either way.
+
 Results appear while you type. Press <kbd>/</kbd> to jump to the search box. The address bar keeps
 your search, so you can share the link.
 
@@ -34,21 +37,26 @@ to make distances exact. Streets and house numbers are never sent.
 Don't add dealer codes, internal mailboxes, staff names, or other data from internal tables. A test
 fails if the best-known examples appear.
 
-## Update the data
+## Maintenance
 
-You need Node.js 20 or later. There are no packages to install.
+None is needed. Every Monday, `.github/workflows/update.yml` rebuilds the list, tests it, and
+publishes it:
+
+- New and removed stores, addresses, and hours on store pages are updated.
+- If a page doesn't answer, the earlier data stays. If the whole list looks wrong, nothing is
+  published, and GitHub sends an email about the failed run.
+- Hours from a public listing can't be checked automatically. After six months the card warns
+  about them, and after a year they are removed.
+- Public holidays are calculated, so the notice comes and goes by itself every year.
+
+To update the list now, run the workflow by hand, or use Node.js 22 or later:
 
 ```sh
 node scripts/update-stores.mjs
 node --test
 ```
 
-The update takes a few minutes because odido.nl limits how fast you can read it. It stops
-without changes if the list shrinks by more than 10 percent. Around public holidays it keeps the
-regular hours when a page shows shorter ones.
-
-Hours from a public listing aren't read again automatically. Check those by hand, then change
-`hours` and `hoursFrom.checked` in `data/stores.json`.
+This takes a few minutes, because odido.nl limits how fast you can read it.
 
 ## Run locally
 
@@ -59,4 +67,4 @@ python3 -m http.server
 Then open <http://localhost:8000>. The page can't load its data from a `file://` address.
 
 `places.js` and `data/places.json` are the same files as in
-[occ](https://github.com/clowncollegerotterdam/occ), which has the script that rebuilds the data.
+[occ](https://github.com/clowncollegerotterdam/occ), which refreshes the data every month.

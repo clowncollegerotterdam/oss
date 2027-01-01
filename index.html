@@ -33,9 +33,9 @@
     </form>
     <div id="filters">
       <div class="chips" role="group" aria-label="Type" data-filter="kind">
-        <button type="button" class="chip" data-value="" aria-pressed="true">All stores</button>
-        <button type="button" class="chip" data-value="shop" aria-pressed="false">Odido shops</button>
+        <button type="button" class="chip" data-value="shop" aria-pressed="true">Official shops</button>
         <button type="button" class="chip" data-value="partner" aria-pressed="false">Partners</button>
+        <button type="button" class="chip" data-value="" aria-pressed="false">Both</button>
       </div>
       <div class="chips" role="group" aria-label="Order" data-filter="sort">
         <button type="button" class="chip" data-value="smart" aria-pressed="true">Open first</button>
@@ -46,7 +46,8 @@
       </div>
     </div>
   </div>
-  <p id="holiday" class="body-medium" hidden></p>
+  <p id="holiday" class="banner body-medium" hidden></p>
+  <div id="closed" class="banner body-medium" hidden><p id="closed-text"></p></div>
   <p id="status" class="body-medium muted" role="status"></p>
   <ol id="results" tabindex="-1"></ol>
   <button type="button" id="more" class="tonal-button" hidden>Show more</button>

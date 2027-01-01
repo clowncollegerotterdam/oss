@@ -1,0 +1,55 @@
+name: Update stores
+
+# Rebuilds the store list every week, so that nobody has to look after it. If
+# the result looks wrong, nothing is published and GitHub sends an email.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 3 * * 1'
+
+permissions: {}
+
+concurrency:
+  group: update
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write   # Keep the schedule on.
+      contents: write  # Commit the new list.
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Get the code
+        run: git clone -q --depth 1 "https://github.com/$GITHUB_REPOSITORY.git" .
+
+      # GitHub switches schedules off after 60 days without activity.
+      - name: Keep the schedule on
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/enable"
+
+      - name: Update the stores
+        run: |
+          set -o pipefail
+          node scripts/update-stores.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Get the latest towns and postcode areas
+        run: |
+          curl -fsS --max-time 30 -o data/places.json \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY_OWNER/occ/main/data/places.json" ||
+            git checkout -- data/places.json
+
+      - name: Test
+        run: node --test
+
+      - name: Publish
+        run: |
+          if git diff --quiet; then exit 0; fi
+          git -c user.name='odido-monitor-bot' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -qam "Update the store list"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push -q origin HEAD:main

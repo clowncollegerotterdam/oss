@@ -2,7 +2,7 @@
 import {Places, findPostcode} from './places.js';
 import {
   buildIndex, describeWeek, distanceKm, dutchClock, holidayName, openingStatus, searchText,
-  splitNameAndPlace,
+  splitNameAndPlace, summarizeClosed,
 } from './search.js';
 
 const PAGE_SIZE = 10;
@@ -11,13 +11,16 @@ const LOOKUP_PAUSE_MS = 300;
 const CLOSING_SOON_MINUTES = 45;
 const TIMEOUT_MS = 8000;
 const REFRESH_MS = 60_000;
+const DAY_MS = 86_400_000;
+/** Hours that nobody could check for this long get a warning. */
+const OLD_HOURS_MS = 180 * DAY_MS;
 const PDOK_URL = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/free';
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday',
   'Saturday', 'Sunday'];
 const STATE_ORDER = {open: 0, unknown: 1, closed: 2, gone: 3};
 
 const byId = (id) => document.getElementById(id);
-const filters = {kind: '', sort: 'smart', openNow: false};
+const filters = {kind: 'shop', sort: 'smart', openNow: false};
 /** Exact postcode locations, so that no postcode is looked up twice. */
 const postcodes = new Map();
 
@@ -56,6 +59,17 @@ function formatDistance(km) {
   return km < 1 ? `${Math.round(km * 10) * 100} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`;
 }
 
+/** Writes when a closed store opens, such as "tomorrow at 10:00". */
+function describeOpening(status, clock) {
+  const day = status.inDays === 0 ? '' : status.inDays === 1 ? 'tomorrow ' :
+    `${DAY_NAMES[(clock.day + status.inDays) % 7]} `;
+  const holiday = holidayName(new Date(Date.now() + status.inDays * DAY_MS));
+  return `${day}at ${status.opens}${holiday ? `, but that is ${holiday}, so call first` : ''}`;
+}
+
+/** Official shops are called "Rotterdam Lijnbaan" in the source. */
+const displayName = (store) => store.kind === 'shop' ? `Odido ${store.name}` : store.name;
+
 function describeStatus(status, clock) {
   if (status.state === 'open' && holidayName(new Date())) {
     return {style: 'unknown', text: `Normally open until ${status.until}. Call to check`};
@@ -67,9 +81,7 @@ function describeStatus(status, clock) {
         {style: 'open', text: `Open until ${status.until}`};
     case 'closed': {
       if (!status.opens) return {style: 'closed', text: 'Closed'};
-      const day = status.inDays === 0 ? '' : status.inDays === 1 ? 'tomorrow ' :
-        `${DAY_NAMES[(clock.day + status.inDays) % 7]} `;
-      return {style: 'closed', text: `Closed. Opens ${day}at ${status.opens}`};
+      return {style: 'closed', text: `Closed. Opens ${describeOpening(status, clock)}`};
     }
     case 'gone':
       return {style: 'gone', text: 'Reported as permanently closed'};
@@ -88,18 +100,21 @@ function renderCard({store, km, status}, clock) {
   if (store.address === 'unconfirmed') {
     notes.push('The address register has no exact match for this address.');
   }
-  return el('li', {className: 'card'},
-      el('h2', {className: 'title-medium', textContent: store.name}),
+  const isOld = store.hoursFrom &&
+      Date.now() - Date.parse(store.hoursFrom.checked) > OLD_HOURS_MS;
+  return el('li', {className: `card ${store.kind}`},
+      el('p', {className: 'kind label-large', textContent:
+        store.kind === 'shop' ? 'Official Odido shop' : 'Partner store'}),
       el('p', {className: 'title-medium end', textContent: km === null ? '' : formatDistance(km)}),
-      el('p', {className: 'body-medium', textContent: address}),
-      el('p', {className: 'body-medium muted end',
-        textContent: store.kind === 'shop' ? 'Odido shop' : 'Partner'}),
+      el('h2', {className: 'title-medium wide', textContent: displayName(store)}),
+      el('p', {className: 'body-medium wide', textContent: address}),
       el('p', {className: `state label-large wide ${style}`, textContent: text}),
       store.hours && el('p', {className: 'hours body-medium wide',
         textContent: describeWeek(store.hours)}),
       ...notes.map((note) => el('p', {className: 'body-medium muted wide', textContent: note})),
       store.hoursFrom && el('p', {className: 'body-medium muted wide', textContent:
-        `Hours from ${store.hoursFrom.name}, checked ${formatDate(store.hoursFrom.checked)}`}),
+        `Hours from ${store.hoursFrom.name}, checked ${formatDate(store.hoursFrom.checked)}` +
+            (isOld ? '. They can be out of date, so call first' : '')}),
       el('p', {className: 'links wide'},
           link(`https://www.google.com/maps/dir/?api=1&destination=${destination}`, 'Directions'),
           store.phone && link(`tel:+31${store.phone.replace(/\D/g, '').slice(1)}`, store.phone),
@@ -107,7 +122,25 @@ function renderCard({store, km, status}, clock) {
           store.url && link(store.url, 'Store page')));
 }
 
-/** Warns on holidays, because the list only has regular hours. */
+/** Says how many of the nearest stores are closed, and when the closest opens. */
+function renderClosed(rows, clock) {
+  const summary = current?.point && summarizeClosed(rows, PAGE_SIZE);
+  byId('closed').hidden = !summary;
+  if (!summary) return;
+  const {closed, total, closest: {store, km, status}, isNearest} = summary;
+  const kind = {shop: 'Odido shops', partner: 'partner stores'}[filters.kind] ?? 'stores';
+  const opening = status.opens ? `opens ${describeOpening(status, clock)}` :
+    status.state === 'gone' ? 'is reported as permanently closed' : 'has no known opening time';
+  byId('closed-text').textContent = `${closed === total ? 'All' : `${closed} of the`} ${total} nearest ${kind} ` +
+      `${closed === 1 && total > 1 ? 'is' : 'are'} closed now. ` +
+      `${isNearest ? 'The closest one' : 'The closest closed one'}, ` +
+      `${displayName(store)} (${formatDistance(km)}), ${opening}.`;
+}
+
+/**
+ * Warns on holidays, because the list only has regular hours. The dates are
+ * calculated, so this appears and disappears by itself every year.
+ */
 function renderHoliday() {
   const holiday = holidayName(new Date());
   byId('holiday').hidden = !holiday;
@@ -118,6 +151,7 @@ function renderHoliday() {
 /** Applies the filters and the order to the current search, and draws it. */
 function render() {
   renderHoliday();
+  byId('closed').hidden = true;
   if (!current) {
     byId('results').replaceChildren();
     byId('more').hidden = true;
@@ -125,15 +159,23 @@ function render() {
     return;
   }
   const clock = dutchClock(new Date());
-  const {point, label, hint = ''} = current;
-  const rows = (current.matches ?? stores)
-      .filter((store) => !filters.kind || store.kind === filters.kind)
-      .map((store) => ({store, status: openingStatus(store, clock),
-        km: point ? distanceKm(point, store) : null}))
-      .filter((item) => !filters.openNow || item.status.state === 'open');
+  const {point, label} = current;
+  let {hint = ''} = current;
+  const candidates = current.matches ?? stores;
+  let ofKind = candidates.filter((store) => !filters.kind || store.kind === filters.kind);
+  if (!ofKind.length && candidates.length) {
+    // Someone who types the name of a partner wants to see that partner.
+    ofKind = candidates;
+    hint = filters.kind === 'shop' ? 'No official shop matches, so these are partner stores.' :
+      'No partner matches, so these are official shops.';
+  }
+  const nearestFirst = ofKind.map((store) => ({store, status: openingStatus(store, clock),
+        km: point ? distanceKm(point, store) : null}));
+  const nearest = (a, b) => a.km - b.km;
+  if (point) nearestFirst.sort(nearest);
+  renderClosed(nearestFirst, clock);
+  const rows = nearestFirst.filter((item) => !filters.openNow || item.status.state === 'open');
   if (point) {
-    const nearest = (a, b) => a.km - b.km;
-    rows.sort(nearest);
     if (filters.sort === 'smart') {
       // "Open first" only makes sense among stores that a customer would visit.
       const nearby = rows.splice(0, PAGE_SIZE).sort((a, b) =>
@@ -146,7 +188,8 @@ function render() {
   const count = `${rows.length} ${rows.length === 1 ? 'store' : 'stores'}`;
   byId('status').textContent = !rows.length ?
     `No stores found for ${label}. Check the spelling, or turn off a filter.` :
-    point ? `${count}, measured in a straight line from ${label}. ${hint}` : `${count} for ${label}`;
+    point ? `${count}, measured in a straight line from ${label}. ${hint}` :
+      `${count} for ${label}. ${hint}`;
 }
 
 function show(result) {
