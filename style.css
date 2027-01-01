@@ -153,7 +153,8 @@ button {
 /* Page layout. */
 .accent { color: var(--primary); }
 body > * { max-width: 52rem; margin-inline: auto; padding-inline: 1.5rem; }
-header { padding-top: 1.5rem; }
+header { position: relative; padding-top: 1.5rem; }
+.donate-button { position: absolute; top: 1.5rem; right: 1.5rem; }
 main { padding-top: 1.5rem; }
 
 #search-area {
@@ -214,3 +215,24 @@ footer p + p { margin-top: .5rem; }
 }
 
 #closed { background: var(--secondary-container); color: var(--on-secondary-container); }
+
+/* Donation: a cup in the header, and a question before PayPal opens. */
+.donate-button { color: var(--primary); }
+.donate-button svg { width: 1.5rem; height: 1.5rem; fill: currentColor; }
+
+#donate {
+  position: fixed;
+  /* Below the cup, which is at the right edge of the centered page. */
+  inset: 4.5rem max(1rem, 50vw - 24.5rem) auto auto;
+  width: min(22rem, 100vw - 2rem);
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 1.75rem;
+  background: var(--surface-container-high);
+  box-shadow: 0 .25rem 1rem rgb(0 0 0 / .3);
+  color: var(--on-surface);
+}
+
+#donate .chips { margin-top: 1rem; }
+#donate a { text-decoration: none; }
+.confirm { border-color: transparent; background: var(--primary); color: var(--on-primary); }
