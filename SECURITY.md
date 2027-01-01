@@ -18,7 +18,7 @@ The site is static: it has no accounts, cookies, server code, or third-party scr
 | Search privacy | Everything is matched in the browser. Only a full postcode goes to PDOK, without a street, house number, cookies, or a referrer. | CWE-359 |
 
 GitHub Pages doesn't support custom response headers, so the policy is in a `<meta>` element.
-That can't set `frame-ancestors`; the page has no actions that clickjacking could abuse.
+That element can't set `frame-ancestors`, but the page has no actions that clickjacking could abuse.
 
 ## Accessibility
 

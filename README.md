@@ -3,7 +3,7 @@
 A static page that finds the nearest Odido shop or partner store. Search by postcode, address,
 place, or store name at <https://clowncollegerotterdam.github.io/oss/>.
 
-This is not an official Odido product.
+This isn't an official Odido product.
 
 ## Search
 
@@ -11,20 +11,21 @@ This is not an official Odido product.
 | --- | --- |
 | `1012 NX` | Stores nearest to that postcode |
 | `1012` | Stores nearest to that postcode area |
-| `Zwolle`, or just `zwo` | Stores nearest to the town |
-| `phonehouse ede` | The store with that name; one typo per word is fine |
+| `Zwolle`, or only `zwo` | Stores nearest to the town |
+| `phonehouse ede` | The store with that name. One typo per word is OK |
 | `ritel groningen` | Ritel stores, nearest to Groningen first |
 
-The page shows official Odido shops first. Choose **Partners** or **Both** to see the rest. If the
-name of a partner is typed, that partner appears either way. Every partner has a warning to call
-first, because partners can't do everything that an Odido shop can. MediaMarkt is left out, because
-it can't be reached; `isExcluded` in `scripts/lib.mjs` keeps the weekly update from adding it.
+The page shows official Odido shops first. Choose **Partners** or **Both** to see the rest. If you
+type the name of a partner, that partner appears either way. Every partner has a warning to call
+first, because partners can't do everything that an Odido shop can. The list
+leaves out MediaMarkt, because its stores are hard to reach. `isExcluded` in `scripts/lib.mjs` keeps
+the weekly update from adding it.
 
 Results appear while you type. Press <kbd>/</kbd> to jump to the search box. The address bar keeps
 your search, so you can share the link.
 
 Searches stay in the browser. Only a full postcode goes to PDOK, the Dutch government map service,
-to make distances exact. Streets and house numbers are never sent.
+to make distances exact. The page never sends a street or a house number.
 
 ## Data
 
@@ -43,18 +44,18 @@ fails if the best-known examples appear.
 
 ## Maintenance
 
-None is needed. Every Monday, `.github/workflows/update.yml` rebuilds the list, tests it, and
+The page needs no maintenance. Every Monday, `.github/workflows/update.yml` rebuilds the list, tests it, and
 publishes it:
 
-- New and removed stores, addresses, and hours on store pages are updated.
-- If a page doesn't answer, the earlier data stays. If the whole list looks wrong, nothing is
-  published, and GitHub sends an email about the failed run.
+- It updates new and removed stores, addresses, and the hours on store pages.
+- If a page doesn't answer, the earlier data stays. If the whole list looks wrong, the
+  workflow publishes nothing, and GitHub sends an email about the failed run.
 - Official shops have two sources for their hours: odido.nl, which counts, and openingstijden.nl.
   The card shows where they differ, and uses hours that the listing has for one date.
 - Hours that came from a Google Maps listing can't be checked automatically, because Google doesn't
-  allow copying them. The card links to Google Maps instead. After six months the card warns
-  about them, and after a year they are removed.
-- Public holidays are calculated, so the notice comes and goes by itself every year.
+  allow copying them. The card links to Google Maps instead. After six months, the card warns
+  about them, and after a year, the update removes them.
+- The page calculates public holidays, so the notice comes and goes by itself every year.
 
 To update the list now, run the workflow by hand, or use Node.js 22 or later:
 

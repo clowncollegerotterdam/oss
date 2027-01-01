@@ -200,7 +200,7 @@ export function hoursOn(store, clock, inDays = 0) {
 
 /**
  * Lists the days on which the second source has other hours, such as
- * "Fri 09:30–20:30".
+ * "Fri 09:30-20:30".
  */
 export function describeDifferences(store) {
   const other = store.otherHours?.hours;
@@ -213,16 +213,16 @@ export function describeDifferences(store) {
 
 const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
-/** Writes a week on one line, such as "Mon 13:00–18:00, Tue–Fri 10:00–18:00". */
+/** Writes a week on one line, such as "Mon 13:00-18:00, Tue-Fri 10:00-18:00". */
 export function describeWeek(hours) {
   const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const texts = DAYS.map((day) => !hours[day] ? 'unknown' :
-    hours[day].join(' and ').replaceAll('-', '–') || 'closed');
+    hours[day].join(' and ') || 'closed');
   const parts = [];
   for (let start = 0; start < DAYS.length;) {
     let end = start;
     while (texts[end + 1] === texts[start]) end++;
-    parts.push(`${names[start]}${end > start ? `–${names[end]}` : ''} ${texts[start]}`);
+    parts.push(`${names[start]}${end > start ? `-${names[end]}` : ''} ${texts[start]}`);
     start = end + 1;
   }
   return parts.join(', ');
@@ -267,9 +267,9 @@ function easterSunday(year) {
 
 /** Days on which Dutch stores often close or close early, by month-day. */
 const FIXED_HOLIDAYS = {
-  '01-01': 'New Year’s Day', '04-27': 'King’s Day', '05-05': 'Liberation Day',
+  '01-01': 'New Year\'s Day', '04-27': 'King\'s Day', '05-05': 'Liberation Day',
   '12-24': 'Christmas Eve', '12-25': 'Christmas Day', '12-26': 'Boxing Day',
-  '12-31': 'New Year’s Eve',
+  '12-31': 'New Year\'s Eve',
 };
 const EASTER_HOLIDAYS = {
   '-2': 'Good Friday', '0': 'Easter Sunday', '1': 'Easter Monday',

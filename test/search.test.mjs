@@ -57,7 +57,7 @@ test('agrees with the location of almost every store', () => {
 test('writes a week on one line', () => {
   const open = ['10:00-18:00'];
   assert.equal(search.describeWeek({mon: ['13:00-18:00'], tue: open, wed: open, thu: open, fri: open,
-    sat: [], sun: null}), 'Mon 13:00–18:00, Tue–Fri 10:00–18:00, Sat closed, Sun unknown');
+    sat: [], sun: null}), 'Mon 13:00-18:00, Tue-Fri 10:00-18:00, Sat closed, Sun unknown');
 });
 
 test('finds stores by name, street, synonym, and typo', () => {
@@ -82,10 +82,10 @@ test('matches house numbers exactly', () => {
 });
 
 test('knows Dutch holidays', () => {
-  assert.equal(search.holidayName(new Date('2027-01-01T12:00:00Z')), 'New Year’s Day');
+  assert.equal(search.holidayName(new Date('2027-01-01T12:00:00Z')), 'New Year\'s Day');
   assert.equal(search.holidayName(new Date('2027-03-29T12:00:00Z')), 'Easter Monday');
   // The notice has to go by itself at midnight in the Netherlands, in any year.
-  assert.equal(search.holidayName(new Date('2027-01-01T22:59:00Z')), 'New Year’s Day');
+  assert.equal(search.holidayName(new Date('2027-01-01T22:59:00Z')), 'New Year\'s Day');
   assert.equal(search.holidayName(new Date('2027-01-01T23:01:00Z')), undefined);
   assert.equal(search.holidayName(new Date('2035-03-26T12:00:00Z')), 'Easter Monday');
   assert.equal(search.holidayName(new Date('2041-05-30T12:00:00Z')), 'Ascension Day');
@@ -137,7 +137,7 @@ test('uses the hours for a date before the regular hours', () => {
 test('says on which days a second source differs', () => {
   const week = (fri) => Object.fromEntries(search.DAYS.map((day) => [day, day === 'fri' ? fri : ['10:00-18:00']]));
   assert.equal(search.describeDifferences({hours: week(['09:30-20:00']),
-    otherHours: {hours: week(['09:30-20:30'])}}), 'Fri 09:30–20:30');
+    otherHours: {hours: week(['09:30-20:30'])}}), 'Fri 09:30-20:30');
   assert.equal(search.describeDifferences({hours: week([]), otherHours: {hours: week([])}}), '');
 });
 

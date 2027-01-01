@@ -53,12 +53,12 @@ function link(href, text) {
 }
 
 function formatDate(iso) {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB',
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US',
       {day: 'numeric', month: 'short', year: 'numeric'});
 }
 
 function formatDistance(km) {
-  return km < 1 ? `${Math.round(km * 10) * 100} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`;
+  return km < 1 ? `${Math.round(km * 10) * 100}\u00a0m` : `${km.toFixed(km < 10 ? 1 : 0)}\u00a0km`;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -107,21 +107,21 @@ const displayName = (store) => store.kind === 'shop' ? `Odido ${store.name}` : s
 
 function describeStatus(status, clock) {
   if (status.state === 'open' && holidayName(new Date())) {
-    return {style: 'unknown', text: `Normally open until ${status.until}. Call to check`};
+    return {style: 'unknown', text: `Normally open until ${status.until}. Call to check.`};
   }
   switch (status.state) {
     case 'open':
       return status.minutesLeft <= CLOSING_SOON_MINUTES ?
-        {style: 'soon', text: `Closes in ${status.minutesLeft} min, at ${status.until}`} :
+        {style: 'soon', text: `Closes in ${status.minutesLeft}\u00a0min, at ${status.until}`} :
         {style: 'open', text: `Open until ${status.until}`};
     case 'closed': {
       if (!status.opens) return {style: 'closed', text: 'Closed'};
-      return {style: 'closed', text: `Closed. Opens ${describeOpening(status, clock)}`};
+      return {style: 'closed', text: `Closed. Opens ${describeOpening(status, clock)}.`};
     }
     case 'gone':
       return {style: 'gone', text: 'Reported as permanently closed'};
     default:
-      return {style: 'unknown', text: 'Hours not published. Call before you visit'};
+      return {style: 'unknown', text: 'Hours not published. Call before you visit.'};
   }
 }
 
@@ -134,7 +134,7 @@ function renderCard({store, km, status}, clock) {
   const special = Object.entries(store.special ?? {}).filter(([date]) => date >= clock.date)
       .map(([date, spans]) => `${formatDate(date)}: ${spans.join(' and ') || 'closed'}`).join(', ');
   const notes = [...(store.research ?? []), ...store.notes];
-  if (store.aka.length) notes.unshift(`Also listed as ${store.aka.join(', ')}.`);
+  if (store.aka.length) notes.unshift(`Also listed as ${new Intl.ListFormat('en-US').format(store.aka)}.`);
   if (store.address === 'unconfirmed') {
     notes.push('The address register has no exact match for this address.');
   }
@@ -149,8 +149,8 @@ function renderCard({store, km, status}, clock) {
       el('p', {className: `state label-large wide ${style}`, textContent: text}),
       store.kind === 'partner' && el('p', {className: 'call-first body-medium wide'},
           el('b', {textContent: 'Call first. '}),
-          'Ask if this partner can help, because it can’t do everything that an Odido shop can.' +
-              (store.phone ? '' : ' Google Maps can have the phone number.')),
+          'Ask if this partner can help, because it can\'t do everything that an Odido shop can.' +
+              (store.phone ? '' : ' Google Maps might have the phone number.')),
       store.phone && renderPhone(store),
       store.hours && el('p', {className: 'hours body-medium wide',
         textContent: describeWeek(store.hours)}),
@@ -158,11 +158,11 @@ function renderCard({store, km, status}, clock) {
       special && el('p', {className: 'body-medium special wide', textContent:
         `Other hours on ${special}`}),
       differences && el('p', {className: 'body-medium special wide', textContent:
-        `${store.otherHours.name} lists other hours: ${differences}. Call if it matters`}),
+        `${store.otherHours.name} lists other hours: ${differences}. Call if it matters.`}),
       store.hoursFrom && el('p', {className: 'body-medium muted wide', textContent:
         `Hours from ${store.hoursFrom.name}, checked ${formatDate(store.hoursFrom.checked)}` +
             (store.otherHours && !differences ? `. ${store.otherHours.name} lists the same` : '') +
-            (isOld ? '. They can be out of date, so call first' : '')}),
+            (isOld ? '. They might be out of date, so call first.' : '')}),
       el('p', {className: 'links wide'},
           link(`https://www.google.com/maps/search/?api=1&query=${place}`, 'Google Maps'),
           store.phone && link(`tel:+31${store.phone.replace(/\D/g, '').slice(1)}`, 'Call'),
@@ -251,7 +251,7 @@ function render() {
   byId('more').hidden = rows.length <= shown;
   const count = `${rows.length} ${rows.length === 1 ? 'store' : 'stores'}`;
   byId('status').textContent = !rows.length ?
-    /media ?markt/i.test(label) ? 'MediaMarkt isn’t in this list, because its stores are hard to reach.' :
+    /media ?markt/i.test(label) ? 'MediaMarkt isn\'t in this list, because its stores are hard to reach.' :
       `No stores found for ${label}. Check the spelling, or turn off a filter.` :
     point ? `${count}, measured in a straight line from ${label}. ${hint}` :
       `${count} for ${label}. ${hint}`;
@@ -315,7 +315,7 @@ function searchPlaceOrName(query) {
   if (matches.length) {
     const start = city && places.town(city);
     if (start) fromTown(start);
-    else show({matches: matches.map((match) => match.store), label: `“${query}”`});
+    else show({matches: matches.map((match) => match.store), label: `"${query}"`});
     return;
   }
   const split = splitNameAndPlace(index, query);
@@ -326,7 +326,7 @@ function searchPlaceOrName(query) {
   }
   const inside = places.townInside(query);
   if (inside) fromTown(inside, {hint: 'Add the postcode for exact distances.'});
-  else show({matches: [], label: `“${query}”`});
+  else show({matches: [], label: `"${query}"`});
 }
 
 /** Runs a search and keeps it in the address bar, so that it can be shared. */
