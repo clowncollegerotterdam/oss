@@ -291,6 +291,13 @@ async function main() {
   await fs.writeFile(STORES_FILE,
       `{"updated":"${output.updated}","listed":${output.listed},"stores":[\n${body}\n]}\n`);
 
+  // The list of changes ends up in the summary of the workflow run.
+  const ids = (list) => new Set(list.flatMap((store) => [store.id, ...(store.mergedIds ?? [])]));
+  const [before, after] = [ids(previous.stores), ids(merged)];
+  const names = (list, other) => list.filter((store) => !other.has(store.id))
+      .map((store) => `${store.name}, ${store.city}`).join('; ') || 'none';
+  console.log(`Added: ${names(merged, before)}\nRemoved: ${names(previous.stores, after)}\n`);
+
   const count = (test) => merged.filter(test).length;
   console.log(JSON.stringify({
     listed: listed.length, cards: merged.length,

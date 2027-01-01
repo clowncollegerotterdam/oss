@@ -11,6 +11,7 @@ const LOOKUP_PAUSE_MS = 300;
 const CLOSING_SOON_MINUTES = 45;
 const TIMEOUT_MS = 8000;
 const REFRESH_MS = 60_000;
+const COPIED_MS = 2000;
 const DAY_MS = 86_400_000;
 /** Hours that nobody could check for this long get a warning. */
 const OLD_HOURS_MS = 180 * DAY_MS;
@@ -57,6 +58,24 @@ function formatDate(iso) {
 
 function formatDistance(km) {
   return km < 1 ? `${Math.round(km * 10) * 100} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`;
+}
+
+/** Creates a button that copies a phone number, and says so. */
+function copyButton(phone) {
+  const button = el('button', {type: 'button', className: 'text-button', textContent: 'Copy number'});
+  button.setAttribute('aria-label', `Copy ${phone}`);
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(phone);
+      button.textContent = 'Copied';
+    } catch {
+      button.textContent = 'Copy failed';
+    }
+    setTimeout(() => {
+      button.textContent = 'Copy number';
+    }, COPIED_MS);
+  });
+  return button;
 }
 
 /** Writes when a closed store opens, such as "tomorrow at 10:00". */
@@ -118,6 +137,7 @@ function renderCard({store, km, status}, clock) {
       el('p', {className: 'links wide'},
           link(`https://www.google.com/maps/dir/?api=1&destination=${destination}`, 'Directions'),
           store.phone && link(`tel:+31${store.phone.replace(/\D/g, '').slice(1)}`, store.phone),
+          store.phone && copyButton(store.phone),
           store.email && link(`mailto:${store.email}`, store.email),
           store.url && link(store.url, 'Store page')));
 }
@@ -280,20 +300,6 @@ function search() {
   else searchPlaceOrName(query);
 }
 
-function locateVisitor() {
-  const id = ++searchId;
-  byId('status').textContent = 'Finding your location…';
-  navigator.geolocation.getCurrentPosition(({coords}) => {
-    if (id !== searchId) return;
-    byId('query').value = '';
-    byId('clear').hidden = true;
-    show({point: {lat: coords.latitude, lon: coords.longitude}, label: 'your location'});
-  }, () => {
-    byId('status').textContent =
-      'Your browser did not share a location. Enter a postcode instead.';
-  }, {timeout: TIMEOUT_MS, maximumAge: REFRESH_MS});
-}
-
 /** Lets one chip per group be active. */
 function bindChipGroups() {
   for (const group of document.querySelectorAll('[data-filter]')) {
@@ -332,7 +338,6 @@ function bindEvents() {
     search();
     input.focus();
   });
-  byId('locate').addEventListener('click', locateVisitor);
   byId('more').addEventListener('click', () => {
     shown += PAGE_SIZE;
     render();
