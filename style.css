@@ -218,8 +218,16 @@ footer p + p { margin-top: .5rem; }
 #nearby { background: var(--secondary-container); color: var(--on-secondary-container); }
 
 /* Donation: a cup in the header, and a question before PayPal opens. */
-.donate-button { color: var(--primary); }
-.donate-button svg { width: 1.5rem; height: 1.5rem; fill: currentColor; }
+.donate-button {
+  width: 3rem;
+  height: 3rem;
+  padding: .625rem;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: 0 1px 3px rgb(0 0 0 / .3);
+}
+
+.donate-button svg { width: 1.75rem; height: 1.75rem; fill: currentColor; }
 
 #donate {
   position: fixed;
