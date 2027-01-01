@@ -47,7 +47,10 @@ publishes it:
 - New and removed stores, addresses, and hours on store pages are updated.
 - If a page doesn't answer, the earlier data stays. If the whole list looks wrong, nothing is
   published, and GitHub sends an email about the failed run.
-- Hours from a public listing can't be checked automatically. After six months the card warns
+- Official shops have two sources for their hours: odido.nl, which counts, and openingstijden.nl.
+  The card shows where they differ, and uses hours that the listing has for one date.
+- Hours that came from a Google Maps listing can't be checked automatically, because Google doesn't
+  allow copying them. The card links to Google Maps instead. After six months the card warns
   about them, and after a year they are removed.
 - Public holidays are calculated, so the notice comes and goes by itself every year.
 

@@ -20,8 +20,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
-  DAYS, distanceKm, formatPhone, htmlToText, isSameBusiness, mergeWeek, normalizePostcode,
-  parseOdidoHours, parseWeek, splitAddressLine,
+  DAYS, distanceKm, findSpecialDates, formatPhone, htmlToText, isSameBusiness, mergeWeek,
+  normalizePostcode, parseDatedHours, parseOdidoHours, parseWeek, splitAddressLine,
 } from './lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,8 +47,9 @@ const MAX_HOURS_AGE_MS = 365 * 86_400_000;
 const MAX_FAILED = 0.2;
 const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
-/** Lists a phone number per Odido shop; odido.nl itself has none. */
-const LISTING_URL = 'https://www.openingstijden.nl/Odido';
+/** Lists phone numbers and hours per date of Odido shops. */
+const LISTING_NAME = 'openingstijden.nl';
+const LISTING_URL = `https://www.${LISTING_NAME}/Odido`;
 /** The listing uses the everyday names of these towns. */
 const LISTING_TOWNS = {'\'s-Gravenhage': 'Den Haag', '\'s-Hertogenbosch': 'Den Bosch'};
 
@@ -165,19 +166,26 @@ async function refreshFromPage(store) {
 }
 
 /**
- * Gets the public phone number of an official shop. The listing has to be about
- * the same address: its postcode must be equal.
+ * Gets the phone number of an official shop, and its hours as a second source.
+ * The listing has to be about the same address: its postcode must be equal.
  */
-async function refreshShopPhone(store) {
+async function refreshFromListing(store) {
   const slug = (text) => text.normalize('NFD').replace(/\p{M}|['.]/gu, '').trim()
       .replace(/(\d) ([A-Za-z])$/, '$1$2').replace(/\s+/g, '-');
   const url = `${LISTING_URL}/${slug(LISTING_TOWNS[store.city] ?? store.city)}/${slug(store.street)}/`;
   const html = await fetchText(url);
   const field = (name) => new RegExp(`"${name}": *"([^"]+)"`).exec(html)?.[1];
+  if (normalizePostcode(field('postalCode')) !== store.postcode) return;
   const phone = formatPhone(field('telephone'));
-  if (!phone || normalizePostcode(field('postalCode')) !== store.postcode) return;
-  store.phone = phone;
-  store.phoneFrom = 'openingstijden.nl';
+  if (phone) {
+    store.phone = phone;
+    store.phoneFrom = LISTING_NAME;
+  }
+  const listed = parseDatedHours(html);
+  if (!listed || !store.hours) return;
+  store.otherHours = {name: LISTING_NAME, hours: listed.hours, checked: today};
+  const special = findSpecialDates(listed.dates, store.hours);
+  if (Object.keys(special).length) store.special = special;
 }
 
 /** Folds entries that are the same counter into one card. */
@@ -294,7 +302,7 @@ async function main() {
   ]);
   // After the addresses, because the postcode has to be right.
   await forEachLimited(stores.filter((store) => store.kind === 'shop'), 4,
-      attempt(refreshShopPhone));
+      attempt(refreshFromListing));
   if (problems.length > stores.length * MAX_FAILED) {
     throw new Error(`${problems.length} checks failed. Nothing was changed.\n${
       problems.slice(0, 10).join('\n')}`);

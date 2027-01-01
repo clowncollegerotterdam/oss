@@ -106,7 +106,7 @@ test('allows one typo, not two', () => {
 test('calculates opening status across breaks and days', () => {
   const hours = {mon: ['09:00-12:00', '13:00-18:00'], tue: [], wed: ['10:00-18:00'],
     thu: null, fri: [], sat: [], sun: []};
-  const at = (day, minutes) => search.openingStatus({hours}, {day, minutes});
+  const at = (day, minutes) => search.openingStatus({hours}, {day, minutes, date: '2027-02-01'});
   assert.equal(at(0, 600).until, '12:00');
   assert.deepEqual(at(0, 740), {state: 'closed', opens: '13:00', inDays: 0});
   assert.deepEqual(at(0, 1100), {state: 'closed', opens: '10:00', inDays: 2});
@@ -114,19 +114,49 @@ test('calculates opening status across breaks and days', () => {
   assert.equal(search.openingStatus({closed: true}, {day: 0, minutes: 0}).state, 'gone');
 });
 
-test('tells how many nearby stores are closed', () => {
-  const row = (name, state) => ({store: {name}, status: {state}});
-  const summary = search.summarizeClosed(
-      [row('a', 'open'), row('b', 'closed'), row('c', 'unknown'), row('d', 'closed')], 3);
-  assert.deepEqual([summary.closed, summary.total, summary.closest.store.name, summary.isNearest],
-      [1, 3, 'b', false]);
-  assert.equal(search.summarizeClosed([row('a', 'closed')], 3).isNearest, true);
-  assert.equal(search.summarizeClosed([row('a', 'open')], 3), null);
+const row = (name, km, state) => ({store: {name}, km, status: {state}});
+
+test('starts with the nearest store, and ignores stores far away', () => {
+  const rows = [row('Vlaardingen', 1.8, 'open'), row('Spijkenisse', 7, 'closed'),
+    row('Rotterdam', 9, 'open'), row('Rijswijk', 13.8, 'closed')];
+  const summary = search.summarizeNearby(rows);
+  assert.deepEqual([summary.nearest.store.name, summary.closed, summary.total], ['Vlaardingen', 1, 3]);
+  const closed = search.summarizeNearby([row('a', 1, 'closed'), row('b', 2, 'unknown'), row('c', 3, 'open')]);
+  assert.deepEqual([closed.nearest.store.name, closed.nearestOpen.store.name], ['a', 'c']);
+  assert.equal(search.selectNearby([row('a', 1), row('b', 50), row('c', 60), row('d', 70)]).length, 3);
+});
+
+test('uses the hours for a date before the regular hours', () => {
+  const regular = Object.fromEntries(search.DAYS.map((day) => [day, ['10:00-18:00']]));
+  const store = {hours: regular, special: {'2027-01-01': [], '2027-01-02': ['12:00-15:00']}};
+  const clock = {day: 4, minutes: 660, date: '2027-01-01'};
+  assert.deepEqual(search.openingStatus(store, clock), {state: 'closed', opens: '12:00', inDays: 1});
+  assert.equal(search.openingStatus({hours: regular}, clock).state, 'open');
+});
+
+test('says on which days a second source differs', () => {
+  const week = (fri) => Object.fromEntries(search.DAYS.map((day) => [day, day === 'fri' ? fri : ['10:00-18:00']]));
+  assert.equal(search.describeDifferences({hours: week(['09:30-20:00']),
+    otherHours: {hours: week(['09:30-20:30'])}}), 'Fri 09:30–20:30');
+  assert.equal(search.describeDifferences({hours: week([]), otherHours: {hours: week([])}}), '');
+});
+
+test('tells special dates from lasting differences', () => {
+  const entry = (date, opens, closes) =>
+    `"opens": "${opens}",\n "closes": "${closes}",\n "validFrom": "${date}"`;
+  const html = Array.from({length: 14}, (_, i) => {
+    const date = `2027-02-${String(i + 1).padStart(2, '0')}`; // 1 February is a Monday.
+    return i === 3 ? entry(date, '00:00', '00:00') : entry(date, '10:00', i % 7 === 4 ? '20:30' : '18:00');
+  }).join();
+  const {dates, hours} = lib.parseDatedHours(html);
+  assert.deepEqual([hours.thu, hours.fri], [['10:00-18:00'], ['10:00-20:30']]);
+  const regular = {...hours, fri: ['10:00-20:00']};
+  assert.deepEqual(lib.findSpecialDates(dates, regular), {'2027-02-04': []});
 });
 
 test('uses Dutch time in winter and summer', () => {
-  assert.deepEqual(search.dutchClock(new Date('2027-01-01T11:30:00Z')), {day: 4, minutes: 750});
-  assert.deepEqual(search.dutchClock(new Date('2027-07-01T11:30:00Z')), {day: 3, minutes: 810});
+  assert.deepEqual(search.dutchClock(new Date('2027-01-01T11:30:00Z')), {day: 4, minutes: 750, date: '2027-01-01'});
+  assert.deepEqual(search.dutchClock(new Date('2027-07-01T11:30:00Z')), {day: 3, minutes: 810, date: '2027-07-01'});
 });
 
 test('parses schedules, including breaks and typos on the page', () => {
@@ -155,7 +185,7 @@ test('formats Dutch phone numbers without repeating digits', () => {
 
 test('published data is complete and has no internal fields', () => {
   const allowed = new Set(['id', 'kind', 'name', 'aka', 'street', 'postcode', 'city',
-    'lat', 'lon', 'url', 'phone', 'phoneFrom', 'email', 'hours', 'hoursFrom', 'closed', 'research',
+    'lat', 'lon', 'url', 'phone', 'phoneFrom', 'email', 'hours', 'hoursFrom', 'otherHours', 'special', 'closed', 'research',
     'notes', 'address', 'mergedIds']);
   const ids = new Set();
   for (const store of data.stores) {

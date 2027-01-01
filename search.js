@@ -144,23 +144,37 @@ export function distanceKm(a, b) {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
 }
 
+/** Stores this much further than the nearest one are no real alternative. */
+const DETOUR_KM = 8;
+const MIN_NEARBY = 3;
+const MAX_NEARBY = 10;
+
 /**
- * Summarizes the stores that are nearest, so that "open first" can't hide that
- * the closest one is closed.
- * @param {!Array<{status: {state: string}}>} rows Stores, nearest first.
- * @return {?{closed: number, total: number, closest: !Object}} Null if all of
- *     them may be open.
+ * Selects the stores that a customer could go to instead of the nearest one.
+ * @param {!Array<{km: number}>} rows Stores, nearest first.
  */
-export function summarizeClosed(rows, limit) {
-  const nearest = rows.slice(0, limit);
-  const isClosed = ({status}) => status.state === 'closed' || status.state === 'gone';
-  const closed = nearest.filter(isClosed);
-  return closed.length ?
-    {closed: closed.length, total: nearest.length, closest: closed[0],
-      isNearest: closed[0] === nearest[0]} : null;
+export function selectNearby(rows) {
+  const count = rows.findIndex((row) => row.km > rows[0].km + DETOUR_KM);
+  return rows.slice(0, Math.min(MAX_NEARBY,
+      Math.max(MIN_NEARBY, count < 0 ? rows.length : count)));
 }
 
-/** Returns the Dutch wall clock as a weekday index (Monday is 0) and minutes. */
+/** Tells whether the nearest store is open, and if not, which one is. */
+export function summarizeNearby(rows) {
+  const nearby = selectNearby(rows);
+  const isOpen = ({status}) => status.state === 'open';
+  return {
+    nearest: nearby[0],
+    nearestOpen: nearby.find(isOpen) ?? null,
+    closed: nearby.filter(({status}) => ['closed', 'gone'].includes(status.state)).length,
+    total: nearby.length,
+  };
+}
+
+/**
+ * Returns the Dutch wall clock: a weekday index (Monday is 0), the minutes since
+ * midnight, and the date.
+ */
 export function dutchClock(date) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Amsterdam', weekday: 'short', hour: '2-digit',
@@ -169,7 +183,32 @@ export function dutchClock(date) {
   return {
     day: DAYS.indexOf(parts.weekday.toLowerCase()),
     minutes: Number(parts.hour) * 60 + Number(parts.minute),
+    date: date.toLocaleDateString('sv-SE', {timeZone: 'Europe/Amsterdam'}),
   };
+}
+
+/** Returns the date that is a number of days later, as "2027-01-31". */
+function addDays(iso, days) {
+  return new Date(Date.parse(iso) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Returns the opening hours on a day. Hours for one date go first. */
+export function hoursOn(store, clock, inDays = 0) {
+  return store.special?.[addDays(clock.date, inDays)] ??
+      store.hours?.[DAYS[(clock.day + inDays) % 7]] ?? null;
+}
+
+/**
+ * Lists the days on which the second source has other hours, such as
+ * "Fri 09:30–20:30".
+ */
+export function describeDifferences(store) {
+  const other = store.otherHours?.hours;
+  if (!other || !store.hours) return '';
+  const differs = Object.fromEntries(DAYS.map((day) => [day,
+    other[day] && store.hours[day] && other[day].join() !== store.hours[day].join() ?
+      other[day] : null]));
+  return describeWeek(differs).split(', ').filter((part) => !part.endsWith('unknown')).join(', ');
 }
 
 const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -197,15 +236,16 @@ export function describeWeek(hours) {
  */
 export function openingStatus(store, clock) {
   if (store.closed) return {state: 'gone'};
-  if (!store.hours?.[DAYS[clock.day]]) return {state: 'unknown'};
-  for (const span of store.hours[DAYS[clock.day]]) {
+  const today = hoursOn(store, clock);
+  if (!today) return {state: 'unknown'};
+  for (const span of today) {
     const [from, to] = span.split('-');
     if (clock.minutes >= toMinutes(from) && clock.minutes < toMinutes(to)) {
       return {state: 'open', until: to, minutesLeft: toMinutes(to) - clock.minutes};
     }
   }
   for (let inDays = 0; inDays <= 7; inDays++) {
-    const spans = store.hours[DAYS[(clock.day + inDays) % 7]] ?? [];
+    const spans = hoursOn(store, clock, inDays) ?? [];
     const next = spans.find((span) =>
       inDays * MINUTES_PER_DAY + toMinutes(span.slice(0, 5)) > clock.minutes);
     if (next) return {state: 'closed', opens: next.slice(0, 5), inDays};

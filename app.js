@@ -1,8 +1,9 @@
 /** Store searcher page: searches while you type, and draws the results. */
 import {Places, findPostcode} from './places.js';
 import {
-  buildIndex, describeWeek, distanceKm, dutchClock, holidayName, openingStatus, searchText,
-  splitNameAndPlace, summarizeClosed,
+  buildIndex, describeDifferences, describeWeek, distanceKm, dutchClock, holidayName,
+  openingStatus, searchText,
+  selectNearby, splitNameAndPlace, summarizeNearby,
 } from './search.js';
 
 const PAGE_SIZE = 10;
@@ -128,7 +129,10 @@ function renderCard({store, km, status}, clock) {
   const address = `${store.street}, ${store.postcode.slice(0, 4)} ` +
       `${store.postcode.slice(4)} ${store.city}`;
   const {style, text} = describeStatus(status, clock);
-  const destination = encodeURIComponent(`${store.name}, ${address}`);
+  const place = encodeURIComponent(`${store.name}, ${address}`);
+  const differences = describeDifferences(store);
+  const special = Object.entries(store.special ?? {}).filter(([date]) => date >= clock.date)
+      .map(([date, spans]) => `${formatDate(date)}: ${spans.join(' and ') || 'closed'}`).join(', ');
   const notes = [...(store.research ?? []), ...store.notes];
   if (store.aka.length) notes.unshift(`Also listed as ${store.aka.join(', ')}.`);
   if (store.address === 'unconfirmed') {
@@ -147,29 +151,47 @@ function renderCard({store, km, status}, clock) {
       store.hours && el('p', {className: 'hours body-medium wide',
         textContent: describeWeek(store.hours)}),
       ...notes.map((note) => el('p', {className: 'body-medium muted wide', textContent: note})),
+      special && el('p', {className: 'body-medium special wide', textContent:
+        `Other hours on ${special}`}),
+      differences && el('p', {className: 'body-medium special wide', textContent:
+        `${store.otherHours.name} lists other hours: ${differences}. Call if it matters`}),
       store.hoursFrom && el('p', {className: 'body-medium muted wide', textContent:
         `Hours from ${store.hoursFrom.name}, checked ${formatDate(store.hoursFrom.checked)}` +
+            (store.otherHours && !differences ? `. ${store.otherHours.name} lists the same` : '') +
             (isOld ? '. They can be out of date, so call first' : '')}),
       el('p', {className: 'links wide'},
-          link(`https://www.google.com/maps/dir/?api=1&destination=${destination}`, 'Directions'),
+          link(`https://www.google.com/maps/search/?api=1&query=${place}`, 'Google Maps'),
           store.phone && link(`tel:+31${store.phone.replace(/\D/g, '').slice(1)}`, 'Call'),
           store.email && link(`mailto:${store.email}`, store.email),
           store.url && link(store.url, 'Store page')));
 }
 
-/** Says how many of the nearest stores are closed, and when the closest opens. */
-function renderClosed(rows, clock) {
-  const summary = current?.point && summarizeClosed(rows, PAGE_SIZE);
-  byId('closed').hidden = !summary;
-  if (!summary) return;
-  const {closed, total, closest: {store, km, status}, isNearest} = summary;
-  const kind = {shop: 'Odido shops', partner: 'partner stores'}[filters.kind] ?? 'stores';
-  const opening = status.opens ? `opens ${describeOpening(status, clock)}` :
-    status.state === 'gone' ? 'is reported as permanently closed' : 'has no known opening time';
-  byId('closed-text').textContent = `${closed === total ? 'All' : `${closed} of the`} ${total} nearest ${kind} ` +
-      `${closed === 1 && total > 1 ? 'is' : 'are'} closed now. ` +
-      `${isNearest ? 'The closest one' : 'The closest closed one'}, ` +
-      `${displayName(store)} (${formatDistance(km)}), ${opening}.`;
+/** Says first whether the nearest store is open, and then what else is near. */
+function renderNearby(rows, clock) {
+  const isShown = Boolean(current?.point && rows.length);
+  byId('nearby').hidden = !isShown;
+  if (!isShown) return;
+  const {nearest, nearestOpen, closed, total} = summarizeNearby(rows);
+  const describe = ({store, km}) => `${displayName(store)} (${formatDistance(km)})`;
+  const {status} = nearest;
+  const normally = holidayName(new Date()) ? 'normally ' : '';
+  const sentences = [];
+  if (status.state === 'open') {
+    sentences.push(`The nearest one, ${describe(nearest)}, is ${normally}open until ${status.until}.`);
+  } else {
+    const reason = status.state === 'unknown' ? 'has no published hours' :
+      status.state === 'gone' ? 'is reported as permanently closed' :
+      `is closed${status.opens ? ` and opens ${describeOpening(status, clock)}` : ''}`;
+    sentences.push(`The nearest one, ${describe(nearest)}, ${reason}.`);
+    sentences.push(nearestOpen ?
+      `The nearest open one is ${describe(nearestOpen)}, ${normally}until ${nearestOpen.status.until}.` :
+      'None of the others nearby is open now.');
+  }
+  // The sentence about the nearest one already covers that one.
+  if (closed > (status.state === 'closed' ? 1 : 0) && nearestOpen) {
+    sentences.push(`${closed} of the ${total} nearby ${closed === 1 ? 'is' : 'are'} closed now.`);
+  }
+  byId('nearby').textContent = sentences.join(' ');
 }
 
 /**
@@ -186,7 +208,7 @@ function renderHoliday() {
 /** Applies the filters and the order to the current search, and draws it. */
 function render() {
   renderHoliday();
-  byId('closed').hidden = true;
+  byId('nearby').hidden = true;
   if (!current) {
     byId('results').replaceChildren();
     byId('more').hidden = true;
@@ -208,12 +230,12 @@ function render() {
         km: point ? distanceKm(point, store) : null}));
   const nearest = (a, b) => a.km - b.km;
   if (point) nearestFirst.sort(nearest);
-  renderClosed(nearestFirst, clock);
+  renderNearby(nearestFirst, clock);
   const rows = nearestFirst.filter((item) => !filters.openNow || item.status.state === 'open');
   if (point) {
-    if (filters.sort === 'smart') {
+    if (filters.sort === 'smart' && rows.length) {
       // "Open first" only makes sense among stores that a customer would visit.
-      const nearby = rows.splice(0, PAGE_SIZE).sort((a, b) =>
+      const nearby = rows.splice(0, selectNearby(rows).length).sort((a, b) =>
         STATE_ORDER[a.status.state] - STATE_ORDER[b.status.state] || nearest(a, b));
       rows.unshift(...nearby);
     }

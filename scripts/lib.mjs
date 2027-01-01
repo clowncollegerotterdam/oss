@@ -176,3 +176,42 @@ export function mergeWeek(fresh, earlier, date) {
   }
   return merged;
 }
+
+/**
+ * Reads the hours per date on an openingstijden.nl page. It lists two weeks.
+ * @return {?{hours: !Object, dates: !Object}} The regular week, which is the
+ *     later of the two, and the hours for each date.
+ */
+export function parseDatedHours(html) {
+  const pattern = new RegExp('"opens": *"(\\d\\d:\\d\\d)",\\s*"closes": *"(\\d\\d:\\d\\d)",' +
+      '\\s*"validFrom": *"(\\d{4}-\\d\\d-\\d\\d)"', 'g');
+  const dates = {};
+  for (const [, opens, closes, date] of html.matchAll(pattern)) {
+    const spans = dates[date] ??= [];
+    // A closed day is listed as 00:00 to 00:00.
+    if (opens < closes && !spans.includes(`${opens}-${closes}`)) spans.push(`${opens}-${closes}`);
+  }
+  const hours = {};
+  for (const date of Object.keys(dates).sort()) {
+    const isSpecial = holidayName(new Date(`${date}T12:00:00Z`));
+    const day = DAYS[(new Date(date).getUTCDay() + 6) % 7];
+    if (!isSpecial || !(day in hours)) hours[day] = dates[date];
+  }
+  return Object.keys(hours).length === 7 ? {hours, dates} : null;
+}
+
+/**
+ * Finds dates with hours that differ from the regular week. A lasting difference
+ * between two sources shows up in both weeks, and isn't special.
+ */
+export function findSpecialDates(dates, regular) {
+  const special = {};
+  for (const [date, spans] of Object.entries(dates)) {
+    const day = DAYS[(new Date(date).getUTCDay() + 6) % 7];
+    const sameWeekday = Object.entries(dates).filter(([other]) => other !== date &&
+        new Date(other).getUTCDay() === new Date(date).getUTCDay());
+    const isUsual = sameWeekday.every(([, other]) => other.join() === spans.join());
+    if (!isUsual && regular[day] && spans.join() !== regular[day].join()) special[date] = spans;
+  }
+  return special;
+}
