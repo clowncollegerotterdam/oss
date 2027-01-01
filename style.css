@@ -208,6 +208,7 @@ main { padding-top: 1.5rem; }
 .card .contact b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .copy { gap: .5rem; min-height: 2.25rem; padding: 0 1rem; }
 .copy svg { width: 1.125rem; height: 1.125rem; fill: currentColor; }
+.card .call-first { padding: .5rem .75rem; border-radius: var(--shape-small); background: var(--warning-container); color: var(--on-warning-container); }
 .card .special { color: var(--warning); font-weight: 500; }
 .card .links { display: flex; flex-wrap: wrap; margin: .25rem -.75rem -.5rem; }
 

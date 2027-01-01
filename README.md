@@ -16,7 +16,9 @@ This is not an official Odido product.
 | `ritel groningen` | Ritel stores, nearest to Groningen first |
 
 The page shows official Odido shops first. Choose **Partners** or **Both** to see the rest. If the
-name of a partner is typed, that partner appears either way.
+name of a partner is typed, that partner appears either way. Every partner has a warning to call
+first, because partners can't do everything that an Odido shop can. MediaMarkt is left out, because
+it can't be reached; `isExcluded` in `scripts/lib.mjs` keeps the weekly update from adding it.
 
 Results appear while you type. Press <kbd>/</kbd> to jump to the search box. The address bar keeps
 your search, so you can share the link.

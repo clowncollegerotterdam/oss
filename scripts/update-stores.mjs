@@ -4,7 +4,7 @@
  *
  *   node scripts/update-stores.mjs [--cache=DIR]
  *
- * 1. Lists every shop and partner that odido.nl/winkels shows.
+ * 1. Lists every shop and partner that odido.nl/winkels shows, except MediaMarkt.
  * 2. Checks each address against the national address register (PDOK/BAG) and
  *    corrects postcodes and map pins that the register contradicts.
  * 3. Re-reads the opening hours on each odido.nl shop page and on the page of
@@ -20,8 +20,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
-  DAYS, distanceKm, findSpecialDates, formatPhone, htmlToText, isSameBusiness, mergeWeek,
-  normalizePostcode, parseDatedHours, parseOdidoHours, parseWeek, splitAddressLine,
+  DAYS, distanceKm, findSpecialDates, formatPhone, htmlToText, isExcluded, isSameBusiness,
+  mergeWeek, normalizePostcode, parseDatedHours, parseOdidoHours, parseWeek, splitAddressLine,
 } from './lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -244,7 +244,7 @@ async function main() {
         `${previous.listed}. Nothing was changed.`);
   }
 
-  const stores = listed.map((entry) => {
+  const stores = listed.filter((entry) => !isExcluded(entry.Name)).map((entry) => {
     const isPartner = (entry.FilterProperties & PARTNER_FLAG) !== 0;
     const id = (isPartner ? 'p' : 's') + entry.SellingPointId;
     const old = known.get(id) ?? {};
@@ -252,7 +252,6 @@ async function main() {
       id,
       kind: isPartner ? 'partner' : 'shop',
       name: entry.Name.replace(/^Shop /, '').replace(/^"|"$/g, '')
-          .replace(/^(Media Markt .*?) N\d{2,3}$/, '$1')
           .replace(/ Regio \d+( B)?$/, '').trim(),
       aka: [],
       street: entry.AddressLine1.trim(),

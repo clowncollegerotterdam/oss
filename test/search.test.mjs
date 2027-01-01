@@ -208,3 +208,11 @@ test('published data is complete and has no internal fields', () => {
   assert.doesNotMatch(JSON.stringify(data),
       /@(odido|t-mobile)\.nl|payglop|moonwalk|plantId|DealerCode/i);
 });
+
+test('leaves out MediaMarkt, also in the weekly update', () => {
+  for (const name of ['Media Markt Zwolle', 'MediaMarkt Ede', 'Next Level Consultants MediaMarkt']) {
+    assert.ok(lib.isExcluded(name), name);
+  }
+  assert.ok(!lib.isExcluded('Mediamarktplein Telecom'));
+  assert.ok(data.stores.every(({name, aka}) => ![name, ...aka].some(lib.isExcluded)));
+});

@@ -147,6 +147,10 @@ function renderCard({store, km, status}, clock) {
       el('h2', {className: 'title-medium wide', textContent: displayName(store)}),
       el('p', {className: 'body-medium wide', textContent: address}),
       el('p', {className: `state label-large wide ${style}`, textContent: text}),
+      store.kind === 'partner' && el('p', {className: 'call-first body-medium wide'},
+          el('b', {textContent: 'Call first. '}),
+          'Ask if this partner can help, because it can’t do everything that an Odido shop can.' +
+              (store.phone ? '' : ' Google Maps can have the phone number.')),
       store.phone && renderPhone(store),
       store.hours && el('p', {className: 'hours body-medium wide',
         textContent: describeWeek(store.hours)}),
@@ -209,6 +213,7 @@ function renderHoliday() {
 function render() {
   renderHoliday();
   byId('nearby').hidden = true;
+  byId('partner-note').hidden = true;
   if (!current) {
     byId('results').replaceChildren();
     byId('more').hidden = true;
@@ -240,11 +245,14 @@ function render() {
       rows.unshift(...nearby);
     }
   }
-  byId('results').replaceChildren(...rows.slice(0, shown).map((item) => renderCard(item, clock)));
+  const visible = rows.slice(0, shown);
+  byId('partner-note').hidden = !visible.some(({store}) => store.kind === 'partner');
+  byId('results').replaceChildren(...visible.map((item) => renderCard(item, clock)));
   byId('more').hidden = rows.length <= shown;
   const count = `${rows.length} ${rows.length === 1 ? 'store' : 'stores'}`;
   byId('status').textContent = !rows.length ?
-    `No stores found for ${label}. Check the spelling, or turn off a filter.` :
+    /media ?markt/i.test(label) ? 'MediaMarkt isn’t in this list, because its stores are hard to reach.' :
+      `No stores found for ${label}. Check the spelling, or turn off a filter.` :
     point ? `${count}, measured in a straight line from ${label}. ${hint}` :
       `${count} for ${label}. ${hint}`;
 }

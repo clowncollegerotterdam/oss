@@ -7,6 +7,12 @@ import {DAYS, distanceKm, holidayName} from '../search.js';
 
 export {DAYS, distanceKm};
 
+/** Chains that are left out, because nobody can reach them by phone. */
+const EXCLUDED_RE = /\bmedia ?markt\b/i;
+
+/** True for a store that the page must not list. */
+export const isExcluded = (name) => EXCLUDED_RE.test(name);
+
 const DAY_NAMES = [
   'maandag|ma', 'dinsdag|di', 'woensdag|wo', 'donderdag|do',
   'vrijdag|vrij|vr', 'zaterdag|za', 'zondag|zo',
@@ -18,7 +24,7 @@ const ENTITIES = {
 
 /** Chains whose entries at one address are always the same shop counter. */
 const CHAIN_RE =
-  /phone ?house|phone connect|telecombinatie|\btc\b|optie ?1|ritel|media ?markt|kubico|novocom|welcom/i;
+  /phone ?house|phone connect|telecombinatie|\btc\b|optie ?1|ritel|kubico|novocom|welcom/i;
 
 /** Words that say nothing about whether two names are the same business. */
 const GENERIC_WORDS = new Set([
