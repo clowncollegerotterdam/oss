@@ -71,9 +71,9 @@ export function placeCase(value) {
  */
 export function parseWeek(text) {
   const time = '(\\d{1,2})[:.](\\d{2})';
-  const span = `${time}\\s*(?:u|uur)?\\s*(?:-|–|—|tot|t/m)?\\s*${time}`;
+  const span = `${time} ?(?:uur|u)? ?(?:-|–|—|tot|t/m)? ?${time}`;
   const starts = [];
-  let from = text.search(/\b(maandag|ma)\b:?\s*(\d{1,2}[:.]\d{2}|gesloten)/i);
+  let from = text.search(/\b(maandag|ma)\b:? ?(\d{1,2}[:.]\d{2}|gesloten)/i);
   if (from < 0) return null;
   for (const names of DAY_NAMES) {
     const match = new RegExp(`\\b(?:${names})\\b`, 'i').exec(text.slice(from));
@@ -113,31 +113,6 @@ export function parseOdidoHours(html) {
     week[DAYS[index]] = !match ? null : match[1] ? [`${match[1]}-${match[2]}`] : [];
   });
   return Object.values(week).filter(Boolean).length >= 5 ? week : null;
-}
-
-/** Converts the OpenStreetMap opening_hours syntax used by ordinary shops. */
-export function parseOsmHours(value) {
-  const codes = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-  const week = Object.fromEntries(DAYS.map((day) => [day, []]));
-  for (const rule of value.split(';').map((part) => part.trim()).filter(Boolean)) {
-    const match = /^([A-Za-z,\s-]+?)\s+(off|closed|[\d:,\s-]+)$/.exec(rule);
-    if (!match) return null;
-    const spans = /off|closed/.test(match[2]) ? [] :
-      match[2].split(',').map((span) => span.replace(/\s/g, ''));
-    for (const part of match[1].split(',').map((item) => item.trim())) {
-      if (part === 'PH') continue;
-      const [first, last = first] = part.split('-').map((c) => codes.indexOf(c));
-      if (first < 0 || last < 0) return null;
-      for (let i = first; i <= last; i++) week[DAYS[i]] = spans;
-    }
-  }
-  return week;
-}
-
-/** True when two weeks agree on every day that both of them specify. */
-export function sameWeek(a, b) {
-  return DAYS.every((day) =>
-    !a[day] || !b[day] || a[day].join() === b[day].join());
 }
 
 /** True when two entries at one address are the same business. */

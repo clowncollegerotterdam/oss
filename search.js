@@ -32,21 +32,6 @@ export function normalize(text) {
   return value.replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-/**
- * Finds out what the visitor typed.
- * @return {{type: string, postcode: (string|undefined), number: (string|undefined)}}
- *     `postcode` for "1012 NX" or "1012NX 25", `area` for "1012", else `text`.
- */
-export function parseQuery(raw) {
-  const query = raw.trim().slice(0, MAX_QUERY_LENGTH);
-  const full = /^([1-9]\d{3})\s*([a-z]{2})(?:[\s,]+(\d+)\s*\w{0,4})?$/i.exec(query);
-  if (full) {
-    return {type: 'postcode', postcode: full[1] + full[2].toUpperCase(), number: full[3]};
-  }
-  const area = /^([1-9]\d{3})$/.exec(query);
-  return area ? {type: 'area', postcode: area[1]} : {type: query ? 'text' : 'empty'};
-}
-
 /** True when two words differ by at most one edit or one swap of neighbors. */
 export function isOneEditApart(a, b) {
   if (a === b) return true;
@@ -93,15 +78,15 @@ function scoreWord(word, candidates, mayBeTypo) {
 
 /**
  * Finds stores whose name, street, or city matches every word of the query.
- * @return {{matches: Array, cityOnly: boolean}} Matches, best first. `cityOnly`
- *     is true if the query merely names a place, so that the caller can rank by
- *     distance from that place instead.
+ * @return {{matches: Array, city: string}} Matches, best first. `city` is set if
+ *     the query is the start of one town name, so that the caller can rank by
+ *     distance from that town instead.
  */
 export function searchText(index, raw) {
   const all = normalize(raw).split(' ').filter(Boolean);
   const meaningful = all.filter((word) => !FILLER_WORDS.has(word));
   const words = meaningful.length ? meaningful : all;
-  if (!words.length) return {matches: [], cityOnly: false};
+  if (!words.length) return {matches: [], city: ''};
   const run = (mayBeTypo) => index.flatMap((entry) => {
     let score = 0;
     let cityWords = 0;
@@ -119,9 +104,10 @@ export function searchText(index, raw) {
   const exact = run(false);
   const matches = (exact.length ? exact : run(true)).sort((a, b) =>
     b.score - a.score || a.store.name.localeCompare(b.store.name, 'nl'));
-  const fullCity = index.some((entry) => entry.city.join(' ') === words.join(' '));
-  return {matches, cityOnly: fullCity ||
-      (matches.length > 0 && matches.every((match) => match.isCity))};
+  // "zwol" also finds Zwolsestraat, so most matches decide.
+  const cities = new Set(matches.filter((match) => match.isCity).map((match) => match.store.city));
+  const isMostlyCity = matches.filter((match) => match.isCity).length > matches.length / 2;
+  return {matches, city: isMostlyCity && cities.size === 1 ? [...cities][0] : ''};
 }
 
 /**
@@ -158,19 +144,6 @@ export function distanceKm(a, b) {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
 }
 
-/** Mean position of the stores in a postcode area; the offline fallback. */
-export function areaCenter(stores, digits) {
-  for (let length = digits.length; length >= 2; length--) {
-    const near = stores.filter(
-        (store) => store.postcode.startsWith(digits.slice(0, length)));
-    if (near.length) {
-      const mean = (key) => near.reduce((sum, s) => sum + s[key], 0) / near.length;
-      return {lat: mean('lat'), lon: mean('lon')};
-    }
-  }
-  return null;
-}
-
 /** Returns the Dutch wall clock as a weekday index (Monday is 0) and minutes. */
 export function dutchClock(date) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
@@ -184,6 +157,21 @@ export function dutchClock(date) {
 }
 
 const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+/** Writes a week on one line, such as "Mon 13:00–18:00, Tue–Fri 10:00–18:00". */
+export function describeWeek(hours) {
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const texts = DAYS.map((day) => !hours[day] ? 'unknown' :
+    hours[day].join(' and ').replaceAll('-', '–') || 'closed');
+  const parts = [];
+  for (let start = 0; start < DAYS.length;) {
+    let end = start;
+    while (texts[end + 1] === texts[start]) end++;
+    parts.push(`${names[start]}${end > start ? `–${names[end]}` : ''} ${texts[start]}`);
+    start = end + 1;
+  }
+  return parts.join(', ');
+}
 
 /**
  * Works out whether a store is open.

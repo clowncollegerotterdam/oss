@@ -9,14 +9,17 @@ This is not an official Odido product.
 
 | Query | Result |
 | --- | --- |
-| `1012 NX 25` | Stores nearest to that address |
+| `1012 NX` | Stores nearest to that postcode |
 | `1012` | Stores nearest to that postcode area |
-| `Zwolle` | Stores nearest to the town center |
+| `Zwolle`, or just `zwo` | Stores nearest to the town |
 | `phonehouse ede` | The store with that name; one typo per word is fine |
 | `ritel groningen` | Ritel stores, nearest to Groningen first |
 
-Press <kbd>/</kbd> to jump to the search box. The address bar keeps your search, so you can share
-the link.
+Results appear while you type. Press <kbd>/</kbd> to jump to the search box. The address bar keeps
+your search, so you can share the link.
+
+Searches stay in the browser. Only a full postcode goes to PDOK, the Dutch government map service,
+to make distances exact. Streets and house numbers are never sent.
 
 ## Data
 
@@ -54,3 +57,6 @@ python3 -m http.server
 ```
 
 Then open <http://localhost:8000>. The page can't load its data from a `file://` address.
+
+`places.js` and `data/places.json` are the same files as in
+[occ](https://github.com/clowncollegerotterdam/occ), which has the script that rebuilds the data.

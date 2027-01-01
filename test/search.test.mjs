@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import {Places, findPostcode} from '../places.js';
 import * as search from '../search.js';
 import * as lib from '../scripts/lib.mjs';
 
@@ -9,12 +10,40 @@ const data = JSON.parse(
 const index = search.buildIndex(data.stores);
 const top = (query) => search.searchText(index, query).matches[0]?.store;
 
-test('parses postcodes, postcode areas, and text', () => {
-  assert.deepEqual(search.parseQuery(' 1012nx 25 '),
-      {type: 'postcode', postcode: '1012NX', number: '25'});
-  assert.equal(search.parseQuery('1012').type, 'area');
-  assert.equal(search.parseQuery('0123AB').type, 'text');
-  assert.equal(search.parseQuery('  ').type, 'empty');
+const places = new Places(JSON.parse(
+    fs.readFileSync(new URL('../data/places.json', import.meta.url), 'utf8')));
+
+test('finds a postcode anywhere, without the house number', () => {
+  assert.deepEqual(findPostcode(' 1012nx 25 '), {area: '1012', zip: '1012 NX'});
+  assert.deepEqual(findPostcode('Kalverstraat 25, 1012 NX Amsterdam'), {area: '1012', zip: '1012 NX'});
+  assert.deepEqual(findPostcode('1012'), {area: '1012', zip: ''});
+  assert.deepEqual(findPostcode('1012 N'), {area: '1012', zip: ''});
+  assert.equal(findPostcode('0123AB'), null);
+  assert.equal(findPostcode('Langestraat 1012'), null);
+});
+
+test('finds towns and postcode areas offline', () => {
+  assert.equal(places.area('7571').town, 'Oldenzaal');
+  assert.equal(places.area('0000'), null);
+  assert.equal(places.town('den haag').town, '\'s-Gravenhage');
+  assert.equal(places.town('Hengelo').province, 'Overijssel');
+  assert.equal(places.townInside('kalverstraat 25 amsterdam').town, 'Amsterdam');
+  assert.equal(places.townInside('Alphen aan den Rijn Julianastraat 3').town, 'Alphen aan den Rijn');
+  assert.equal(places.suggest('zwo')[0].town, 'Zwolle');
+});
+
+test('agrees with the location of almost every store', () => {
+  const far = data.stores.filter((store) => {
+    const center = places.area(store.postcode.slice(0, 4));
+    return !center || search.distanceKm(center, store) > 6;
+  });
+  assert.ok(far.length <= data.stores.length * .02, far.map((store) => store.name).join());
+});
+
+test('writes a week on one line', () => {
+  const open = ['10:00-18:00'];
+  assert.equal(search.describeWeek({mon: ['13:00-18:00'], tue: open, wed: open, thu: open, fri: open,
+    sat: [], sun: null}), 'Mon 13:00–18:00, Tue–Fri 10:00–18:00, Sat closed, Sun unknown');
 });
 
 test('finds stores by name, street, synonym, and typo', () => {
@@ -44,10 +73,9 @@ test('knows Dutch holidays', () => {
   assert.equal(search.holidayName(new Date('2027-01-05T12:00:00Z')), undefined);
 });
 
-test('recognizes a query that only names a place', () => {
-  assert.equal(search.searchText(index, 'Utrecht').cityOnly, true);
-  assert.equal(search.searchText(index, 'den haag').cityOnly, true);
-  assert.equal(search.searchText(index, 'ritel').cityOnly, false);
+test('recognizes the start of a town name', () => {
+  assert.equal(search.searchText(index, 'zwol').city, 'Zwolle');
+  assert.equal(search.searchText(index, 'ritel').city, '');
 });
 
 test('allows one typo, not two', () => {

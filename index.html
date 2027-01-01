@@ -17,63 +17,48 @@
 <body>
 <a class="skip" href="#results">Skip to results</a>
 <header>
-  <h1>Odido store finder</h1>
-  <p id="totals">Loading stores…</p>
+  <h1 class="headline">Odido store finder</h1>
+  <p id="totals" class="body-medium muted">Loading stores…</p>
 </header>
 <main>
-  <form id="search" role="search" autocomplete="off">
-    <label for="query">Postcode, address, place, or store name</label>
-    <div class="row">
-      <div class="combo">
-        <input id="query" name="query" type="search" maxlength="120" spellcheck="false"
-               placeholder="1012 NX 25, Zwolle, or Phone House Ede"
-               role="combobox" aria-expanded="false" aria-controls="suggestions"
-               aria-autocomplete="list" enterkeyhint="search">
-        <ul id="suggestions" role="listbox" aria-label="Suggestions" hidden></ul>
+  <div id="search-area">
+    <form id="search" class="search-bar" role="search" autocomplete="off">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3a6.5 6.5 0 1 0-.7.7l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9"/></svg>
+      <input id="query" type="search" maxlength="120" spellcheck="false" enterkeyhint="search"
+             aria-label="Postcode, town, or store name" placeholder="Postcode, town, or store name">
+      <button type="button" id="clear" class="icon-button" aria-label="Clear search" hidden>✕</button>
+      <button type="button" id="locate" class="icon-button" aria-label="Use my location" title="Use my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8.9 3A9 9 0 0 0 13 3.1V1h-2v2.1A9 9 0 0 0 3.1 11H1v2h2.1a9 9 0 0 0 7.9 7.9V23h2v-2.1a9 9 0 0 0 7.9-7.9H23v-2zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14"/></svg>
+      </button>
+    </form>
+    <div id="filters">
+      <div class="chips" role="group" aria-label="Type" data-filter="kind">
+        <button type="button" class="chip" data-value="" aria-pressed="true">All stores</button>
+        <button type="button" class="chip" data-value="shop" aria-pressed="false">Odido shops</button>
+        <button type="button" class="chip" data-value="partner" aria-pressed="false">Partners</button>
       </div>
-      <button type="submit">Search</button>
-      <button type="button" id="locate" class="quiet">Use my location</button>
+      <div class="chips" role="group" aria-label="Order" data-filter="sort">
+        <button type="button" class="chip" data-value="smart" aria-pressed="true">Open first</button>
+        <button type="button" class="chip" data-value="distance" aria-pressed="false">Nearest first</button>
+      </div>
+      <div class="chips" role="group" aria-label="Show only">
+        <button type="button" class="chip" id="open-now" aria-pressed="false">Open now</button>
+      </div>
     </div>
-    <fieldset>
-      <legend class="sr">Filters</legend>
-      <label><input type="checkbox" id="open-now"> Open now</label>
-      <label><input type="checkbox" id="has-hours"> Known hours only</label>
-      <label>Type
-        <select id="kind">
-          <option value="">All stores</option>
-          <option value="shop">Odido shops</option>
-          <option value="partner">Partners</option>
-        </select>
-      </label>
-      <label>Sort by
-        <select id="sort">
-          <option value="smart">Open, then nearest</option>
-          <option value="distance">Nearest</option>
-        </select>
-      </label>
-    </fieldset>
-  </form>
-  <p id="holiday" hidden></p>
-  <p id="status" role="status"></p>
+  </div>
+  <p id="holiday" class="body-medium" hidden></p>
+  <p id="status" class="body-medium muted" role="status"></p>
   <ol id="results" tabindex="-1"></ol>
-  <button type="button" id="more" class="quiet" hidden>Show more</button>
+  <button type="button" id="more" class="tonal-button" hidden>Show more</button>
   <noscript><p>This page needs JavaScript to search the store list.</p></noscript>
 </main>
-<footer>
-  <details>
-    <summary>Where this information comes from</summary>
-    <ul>
-      <li><strong>Stores</strong>: the public
-        <a href="https://www.odido.nl/winkels" rel="noopener noreferrer" target="_blank">odido.nl/winkels</a> list.</li>
-      <li><strong>Addresses</strong>: checked against the national address register (PDOK/BAG).
-        A card says so if odido.nl and the register disagree.</li>
-      <li><strong>Hours and contact details</strong>: odido.nl shop pages, the partner’s own site,
-        or a public listing. Each card names its source and the date of the last check.</li>
-      <li><strong>Your search</strong>: names and places are matched in your browser. Addresses and
-        postcodes go to PDOK, the Dutch government map service. Nothing is stored.</li>
-    </ul>
-  </details>
-  <p>Not an official Odido product. Hours can differ on public holidays.</p>
+<footer class="body-medium muted">
+  <p>Stores come from <a href="https://www.odido.nl/winkels" target="_blank" rel="noopener noreferrer">odido.nl/winkels</a>,
+    and addresses are checked against the national address register. Each card names the source of
+    its hours.</p>
+  <p>Your search stays in your browser. If you enter a full postcode, only that postcode goes to
+    PDOK, the Dutch government map service, to measure distances more exactly.</p>
+  <p>Not an official Odido product.</p>
 </footer>
 </body>
 </html>
