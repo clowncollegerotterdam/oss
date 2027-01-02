@@ -226,6 +226,14 @@ test('reads the number next to the postcode of a partner, and no other', () => {
   assert.equal(phones.findPhone('<p>3823ES, Amersfoort Tel: 0334795947</p>', '3823ES'), '033-4795947');
 });
 
+test('ignores example numbers of unfinished websites', () => {
+  for (const number of ['06-12345678', '020-0000000']) {
+    assert.equal(phones.findPhone(`<p>3823 ES Amersfoort ${number}</p>`, '3823ES'), undefined);
+  }
+  const published = data.stores.map(({phone = ''}) => phone.replace('-', ''));
+  assert.ok(published.every((phone) => !phone.includes('12345678')));
+});
+
 test('guesses websites from the name of a partner', () => {
   const sites = phones.guessSites({name: 'C.P. Bakker t.h.o.d.n. Optie1', city: 'Brielle'});
   assert.ok(sites.includes('https://optie1.nl/'), sites.join());

@@ -28,6 +28,8 @@ const LEGAL_RE = /\b(b\.?\s?v\.?|v\.?o\.?f\.?|u\.?\s?a\.?|holding|t\.?h\.?o\.?d\
 const MAX_CONTACT_PAGES = 3;
 /** How far from the postcode a number can be, in characters of visible text. */
 const MAX_DISTANCE = 400;
+/** Examples that unfinished websites still have, such as 06-12345678 and 020-0000000. */
+const EXAMPLE_RE = /1234567|(\d)\1{5}/;
 const PHONE_RE = /(?<![\d-])(?:(?:\+|00)31[\s.-]*(?:\(0\)[\s.-]*)?|\(?0)[1-9](?:[\s().-]*\d){8}(?!\d)/g;
 
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
@@ -66,7 +68,8 @@ export function findPhone(html, postcode, houseNumber) {
   if (houseNumber && !new RegExp(`(?<!\\d)${houseNumber}(?!\\d)`).test(address)) return undefined;
   const numbers = [...text.matchAll(PHONE_RE)].map((match) => (
     {phone: formatPhone(match[0].replace('(0)', '')), away: Math.abs(match.index - place.index)}));
-  return numbers.filter(({phone, away}) => phone && away <= MAX_DISTANCE)
+  return numbers.filter(({phone, away}) => phone && away <= MAX_DISTANCE &&
+      !EXAMPLE_RE.test(phone.replace('-', '')))
       .sort((a, b) => a.away - b.away)[0]?.phone;
 }
 
