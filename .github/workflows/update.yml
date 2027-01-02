@@ -5,6 +5,11 @@ name: Update stores
 
 on:
   workflow_dispatch:
+    inputs:
+      all_phones:
+        description: Look for all missing phone numbers now
+        type: boolean
+        default: true
   schedule:
     - cron: '20 3 * * 1'
 
@@ -16,7 +21,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       actions: write   # Keep the schedule on.
       contents: write  # Commit the new list.
@@ -31,9 +36,11 @@ jobs:
         run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/enable"
 
       - name: Update the stores
+        env:
+          ALL_PHONES: ${{ inputs.all_phones && '--all-phones' || '' }}
         run: |
           set -o pipefail
-          node scripts/update-stores.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/update-stores.mjs ${ALL_PHONES:+"$ALL_PHONES"} 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Get the latest towns and postcode areas
         run: |

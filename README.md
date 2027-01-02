@@ -36,7 +36,12 @@ to make distances exact. The page never sends a street or a house number.
   [PDOK](https://www.pdok.nl/). The card says so if the two disagree.
 - **Hours, phone, and email**: the odido.nl shop page, the partner's own page, or a public listing.
   Odido publishes no phone numbers of its shops, so those come from openingstijden.nl, and only if
-  the listing has the same postcode.
+  the listing has the same postcode, or exactly the same street and number. The feed has no numbers
+  of partners either. `scripts/phones.mjs` looks for them on the store pages of Phone House,
+  Telecombinatie, Welcom, and Ritel, on the partner's own website, and on
+  [OpenStreetMap](https://www.openstreetmap.org/copyright). A page only counts if it has the same
+  postcode. The full search for missing numbers runs in the first week of each month. To run it
+  now, use `--all-phones`.
   Each record has its source and the date of the last check.
 
 Don't add dealer codes, internal mailboxes, staff names, or other data from internal tables. A test

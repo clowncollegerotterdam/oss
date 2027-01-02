@@ -4,6 +4,7 @@ import test from 'node:test';
 import {Places, findPostcode} from '../places.js';
 import * as search from '../search.js';
 import * as lib from '../scripts/lib.mjs';
+import * as phones from '../scripts/phones.mjs';
 
 const data = JSON.parse(
     fs.readFileSync(new URL('../data/stores.json', import.meta.url), 'utf8'));
@@ -201,7 +202,8 @@ test('published data is complete and has no internal fields', () => {
     // The number of a shop must come from a public listing, never from a table.
     if (store.kind === 'shop') {
       assert.ok(!store.email, store.id);
-      assert.equal(Boolean(store.phone), store.phoneFrom === 'openingstijden.nl', store.id);
+      assert.equal(Boolean(store.phone),
+          ['openingstijden.nl', 'OpenStreetMap'].includes(store.phoneFrom), store.id);
     }
   }
   assert.doesNotMatch(JSON.stringify(data),
@@ -214,4 +216,41 @@ test('leaves out MediaMarkt, also in the weekly update', () => {
   }
   assert.ok(!lib.isExcluded('Mediamarktplein Telecom'));
   assert.ok(data.stores.every(({name, aka}) => ![name, ...aka].some(lib.isExcluded)));
+});
+
+test('reads the number next to the postcode of a partner, and no other', () => {
+  const html = '<p>Hoofdkantoor: 020-1234567</p>' + 'x '.repeat(300) +
+      '<p>Dorpsstraat 1, 3851 NH Ermelo. Tel: +31 (0)341 55 66 77, KvK 01234567</p>';
+  assert.equal(phones.findPhone(html, '3851NH'), '0341-556677');
+  assert.equal(phones.findPhone(html, '1011AB'), undefined);
+  assert.equal(phones.findPhone('<p>3823ES, Amersfoort Tel: 0334795947</p>', '3823ES'), '033-4795947');
+});
+
+test('guesses websites from the name of a partner', () => {
+  const sites = phones.guessSites({name: 'C.P. Bakker t.h.o.d.n. Optie1', city: 'Brielle'});
+  assert.ok(sites.includes('https://optie1.nl/'), sites.join());
+  assert.ok(phones.guessSites({name: 'Féju Telecommunicatie B.V', city: 'Udenhout'})
+      .includes('https://fejutelecommunicatie.nl/'));
+});
+
+test('finds a partner on the store pages of its chain', async () => {
+  const pages = {
+    'https://www.telecombinatie.nl/winkels':
+      '<a href="/winkel/telecombinatie-malden">Malden</a><a href="/winkel/tc-ede">Ede</a>',
+    'https://www.telecombinatie.nl/winkel/telecombinatie-malden': 'Kerkplein 4 6581 AB Malden Tel: 0247370520',
+  };
+  const empty = '<a href="/winkels/x">x</a><a href="/winkel/x">x</a><a href="/over-ons/winkels/x">x</a>';
+  const getPage = async (url) => ({html: pages[url] ?? empty, url});
+  const store = {name: 'Jansen Retail', street: 'Kerkplein 4', city: 'Malden', postcode: '6581AB'};
+  assert.equal((await phones.findPartnerPhone(store, getPage)).phone, '024-7370520');
+  assert.equal(await phones.findPartnerPhone({...store, street: 'Kerkplein 6'}, getPage), null);
+});
+
+test('matches OpenStreetMap by address and name', () => {
+  const at = (name, phone) => (
+    {tags: {name, phone, 'addr:postcode': '4461 JH', 'addr:housenumber': '2a'}});
+  const store = {kind: 'partner', name: 'Digipas B.V.', street: 'Markt 2', postcode: '4461JH', city: 'Goes'};
+  const match = (...elements) => phones.matchOpenStreetMap([store], elements).get(store);
+  assert.equal(match(at('Bakker', '+31 113 111 111'), at('Digipas', '+31 113 216 025')), '0113-216025');
+  assert.equal(match(at('Goes Telecom', '+31 113 111 111')), undefined);
 });

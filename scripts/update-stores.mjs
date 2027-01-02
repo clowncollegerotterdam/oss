@@ -9,7 +9,9 @@
  *    corrects postcodes and map pins that the register contradicts.
  * 3. Re-reads the opening hours on each odido.nl shop page and on the page of
  *    each partner that has one.
- * 4. Keeps earlier researched hours, with the date they were last checked, when
+ * 4. Looks for missing phone numbers of partners: on the store pages of their
+ *    chain, on their own website, and on OpenStreetMap.
+ * 5. Keeps earlier researched hours, with the date they were last checked, when
  *    no page can confirm them.
  *
  * The output deliberately has no dealer codes, internal mailboxes, or staff
@@ -23,6 +25,7 @@ import {
   DAYS, distanceKm, findSpecialDates, formatPhone, htmlToText, isExcluded, isSameBusiness,
   mergeWeek, normalizePostcode, parseDatedHours, parseOdidoHours, parseWeek, splitAddressLine,
 } from './lib.mjs';
+import {findPartnerPhone, matchOpenStreetMap, openStreetMapUrl} from './phones.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STORES_FILE = path.join(ROOT, 'data', 'stores.json');
@@ -31,6 +34,7 @@ const BAG_URL = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/free';
 const USER_AGENT = 'OdidoStoreSearcher/2.0';
 const MAX_BODY_BYTES = 5_000_000;
 const MAX_ATTEMPTS = 5;
+const PARTNER_TIMEOUT_MS = 10_000;
 /** Odido answers 429 above roughly one request per second. */
 const PAUSE_MS = {'www.odido.nl': 1200, 'api.pdok.nl': 30};
 const DEFAULT_PAUSE_MS = 400;
@@ -50,6 +54,8 @@ const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 /** Lists phone numbers and hours per date of Odido shops. */
 const LISTING_NAME = 'openingstijden.nl';
 const LISTING_URL = `https://www.${LISTING_NAME}/Odido`;
+/** Pages of other shops in the same town that are read to find the right one. */
+const MAX_LISTINGS = 6;
 /** The listing uses the everyday names of these towns. */
 const LISTING_TOWNS = {'\'s-Gravenhage': 'Den Haag', '\'s-Hertogenbosch': 'Den Bosch'};
 
@@ -89,6 +95,55 @@ async function fetchText(url) {
     }
     const waitSeconds = Number(response.headers.get('retry-after')) || 15;
     nextSlot.set(host, Date.now() + (Math.min(waitSeconds, 120) + 1) * 1000);
+  }
+}
+
+const pages = new Map();
+
+/** Gets a page of a partner once. A missing website is normal, so there is no retry. */
+function getPartnerPage(url) {
+  if (!pages.has(url)) {
+    pages.set(url, (async () => {
+      const response = await fetch(url, {
+        headers: {'user-agent': USER_AGENT, 'accept-language': 'nl'},
+        signal: AbortSignal.timeout(PARTNER_TIMEOUT_MS),
+      });
+      const isPage = response.ok && /html/.test(response.headers.get('content-type') ?? '');
+      if (!isPage) throw new Error(`HTTP ${response.status}: ${url}`);
+      const html = await response.text();
+      if (html.length > MAX_BODY_BYTES) throw new Error(`Too large: ${url}`);
+      return {html, url: response.url};
+    })());
+  }
+  return pages.get(url);
+}
+
+/** Adds the numbers that partners, or the people of OpenStreetMap, publish. */
+async function findMissingPhones(stores, known, problems) {
+  const missing = () => stores.filter((store) => !store.phone);
+  // Most partners don't get a website in a week, so a full search is once a month.
+  const isMonthly = new Date().getUTCDate() <= 7 || process.argv.includes('--all-phones');
+  await forEachLimited(missing().filter((store) => store.kind === 'partner' &&
+      (isMonthly || !known.has(store.id))), 12, async (store) => {
+    try {
+      const found = await findPartnerPhone(store, getPartnerPage);
+      if (!found) return;
+      store.phone = found.phone;
+      store.phoneFrom = new URL(found.url).host.replace(/^www\./, '');
+      store.url ??= found.url;
+    } catch (error) {
+      problems.push(`Phone of ${store.name}: ${error.message}`);
+    }
+  });
+  try {
+    const list = missing();
+    const {elements} = JSON.parse(await fetchText(openStreetMapUrl(list)));
+    for (const [store, phone] of matchOpenStreetMap(list, elements)) {
+      store.phone = phone;
+      store.phoneFrom = 'OpenStreetMap';
+    }
+  } catch (error) {
+    problems.push(`OpenStreetMap: ${error.message}`);
   }
 }
 
@@ -165,23 +220,61 @@ async function refreshFromPage(store) {
   if (!emails.has(store.email?.toLowerCase())) delete store.email;
 }
 
+const slug = (text) => text.normalize('NFD').replace(/\p{M}|['.]/gu, '').trim()
+    .replace(/(\d) ([A-Za-z])$/, '$1$2').replace(/\s+/g, '-');
+const listingField = (html, name) => new RegExp(`"${name}": *"([^"]+)"`).exec(html)?.[1];
+
+/**
+ * Finds the pages of a shop on the listing, which has several forms of address
+ * for the same shop, such as /Odido-Shop-Haarlem/Haarlem/Rivieradreef-41/.
+ */
+async function findListings(store, town) {
+  const html = await fetchText(`${LISTING_URL}/${town}/`);
+  const number = `-${/\d+/.exec(store.street)?.[0]}`;
+  const street = slug(store.street).toLowerCase();
+  const paths = [...new Set([...html.matchAll(/\/Odido[\w-]*\/[\w-]+\/([\w-]+)\//g)]
+      .filter(([path]) => path.toLowerCase().split('/')[2].replace(/^s-/, '') ===
+          slug(store.city).toLowerCase().replace(/^s-/, '') ||
+          path.toLowerCase().split('/')[2] === town.toLowerCase())
+      .map(([path]) => path))];
+  // The same street and number go first, then the same number, then the same street.
+  const rank = (path) => path.toLowerCase().includes(`/${street}/`) ? 0 :
+    path.replace(/[a-z]?\/$/i, '').endsWith(number) ? 1 :
+      path.toLowerCase().includes(`/${street.replace(/-?\d.*$/, '')}-`) ? 2 : 3;
+  return paths.sort((a, b) => rank(a) - rank(b)).slice(0, MAX_LISTINGS)
+      .map((path) => `https://www.${LISTING_NAME}${path}`);
+}
+
 /**
  * Gets the phone number of an official shop, and its hours as a second source.
- * The listing has to be about the same address: its postcode must be equal.
+ * The listing has to be about the same address: the same postcode, or exactly
+ * the same street and number, because some listings have an old postcode.
  */
 async function refreshFromListing(store) {
-  const slug = (text) => text.normalize('NFD').replace(/\p{M}|['.]/gu, '').trim()
-      .replace(/(\d) ([A-Za-z])$/, '$1$2').replace(/\s+/g, '-');
-  const url = `${LISTING_URL}/${slug(LISTING_TOWNS[store.city] ?? store.city)}/${slug(store.street)}/`;
-  const html = await fetchText(url);
-  const field = (name) => new RegExp(`"${name}": *"([^"]+)"`).exec(html)?.[1];
-  if (normalizePostcode(field('postalCode')) !== store.postcode) return;
-  const phone = formatPhone(field('telephone'));
+  const town = slug(LISTING_TOWNS[store.city] ?? store.city);
+  const street = slug(store.street);
+  const first = `${LISTING_URL}/${town}/${street}/`;
+  // An address that the listing doesn't know leads to another shop in the town,
+  // so what counts is the address on the page itself.
+  const isSame = (html) =>
+    normalizePostcode(listingField(html, 'postalCode')) === store.postcode ||
+      (slug(listingField(html, 'streetAddress') ?? '').toLowerCase() === street.toLowerCase() &&
+      slug(listingField(html, 'addressLocality') ?? '').toLowerCase() === town.toLowerCase());
+  const html = await fetchText(first).catch(() => '');
+  let phone = isSame(html) ? formatPhone(listingField(html, 'telephone')) : undefined;
+  if (!phone) {
+    for (const url of (await findListings(store, town)).filter((item) => item !== first)) {
+      const other = await fetchText(url);
+      if (!isSame(other)) continue;
+      phone = formatPhone(listingField(other, 'telephone'));
+      if (phone) break;
+    }
+  }
   if (phone) {
     store.phone = phone;
     store.phoneFrom = LISTING_NAME;
   }
-  const listed = parseDatedHours(html);
+  const listed = isSame(html) && parseDatedHours(html);
   if (!listed || !store.hours) return;
   store.otherHours = {name: LISTING_NAME, hours: listed.hours, checked: today};
   const special = findSpecialDates(listed.dates, store.hours);
@@ -217,6 +310,7 @@ function mergeDuplicates(stores) {
       if (!match[field] && store[field]) {
         match[field] = store[field];
         if (field === 'hours') match.hoursFrom = store.hoursFrom;
+        if (field === 'phone') match.phoneFrom = store.phoneFrom;
       }
     }
     match.notes = [...new Set([...match.notes, ...store.notes])];
@@ -302,6 +396,8 @@ async function main() {
   // After the addresses, because the postcode has to be right.
   await forEachLimited(stores.filter((store) => store.kind === 'shop'), 4,
       attempt(refreshFromListing));
+  const phoneProblems = [];
+  await findMissingPhones(stores, known, phoneProblems);
   if (problems.length > stores.length * MAX_FAILED) {
     throw new Error(`${problems.length} checks failed. Nothing was changed.\n${
       problems.slice(0, 10).join('\n')}`);
@@ -339,10 +435,13 @@ async function main() {
     addressUnconfirmed: count((s) => s.address === 'unconfirmed'),
     hoursCheckedToday: count((s) => s.hoursFrom?.checked === today),
     hoursOlder: count((s) => s.hours && s.hoursFrom?.checked !== today),
+    withPhone: count((s) => s.phone), noPhone: count((s) => !s.phone),
+    shopsWithoutPhone: merged.filter((s) => s.kind === 'shop' && !s.phone).map((s) => s.name),
     noHours: count((s) => !s.hours),
     incompleteWeek: count((s) => s.hours && DAYS.some((d) => !s.hours[d])),
     invalidPostcode: count((s) => !normalizePostcode(s.postcode)),
   }, null, 2));
+  problems.push(...phoneProblems);
   if (problems.length) console.warn(`Could not check:\n${problems.join('\n')}`);
 }
 
