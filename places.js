@@ -12,7 +12,7 @@ const FULL_POSTCODE = /(?:^|[\s,])([1-9]\d{3})\s?([a-z]{2})(?=$|[\s,])/i;
 const AREA_ONLY = /^([1-9]\d{3})(?: ?[a-z])?$/i;
 
 /** Lowercases, and removes accents and punctuation. */
-export function normalizeTown(text) {
+function normalizeTown(text) {
   const name = text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
       .replace(/[^a-z0-9]+/g, ' ').trim();
   return ALIASES[name] ?? name;

@@ -14,7 +14,7 @@ const FILLER_WORDS = new Set(['odido', 'winkel', 'winkels', 'shop', 'store',
   'in', 'bij', 'near', 'nl', 'nederland']);
 /** What people type -> what the store list says. */
 const SYNONYMS = {
-  'mediamarkt': 'media markt', 'mm': 'media markt', 'tc': 'telecombinatie',
+  'tc': 'telecombinatie',
   'phonehouse': 'phone house', 'phoneconnect': 'phone connect',
   'optie1': 'optie 1', 's-gravenhage': 'den haag', 'the hague': 'den haag',
   's-hertogenbosch': 'den bosch',
@@ -129,7 +129,7 @@ export function splitNameAndPlace(index, raw) {
           .map((entry) => entry.store);
       const exact = find(false);
       const stores = exact.length ? exact : find(true);
-      if (stores.length) return {place: place.join(' '), name: name.join(' '), stores};
+      if (stores.length) return {place: place.join(' '), stores};
     }
   }
   return null;
@@ -193,7 +193,7 @@ function addDays(iso, days) {
 }
 
 /** Returns the opening hours on a day. Hours for one date go first. */
-export function hoursOn(store, clock, inDays = 0) {
+function hoursOn(store, clock, inDays = 0) {
   return store.special?.[addDays(clock.date, inDays)] ??
       store.hours?.[DAYS[(clock.day + inDays) % 7]] ?? null;
 }

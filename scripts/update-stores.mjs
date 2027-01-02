@@ -28,7 +28,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STORES_FILE = path.join(ROOT, 'data', 'stores.json');
 const LIST_URL = 'https://www.odido.nl/Resources/SellingPoints.ashx?markers=all';
 const BAG_URL = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/free';
-const USER_AGENT = 'OdidoStoreFinder/2.0';
+const USER_AGENT = 'OdidoStoreSearcher/2.0';
 const MAX_BODY_BYTES = 5_000_000;
 const MAX_ATTEMPTS = 5;
 /** Odido answers 429 above roughly one request per second. */
@@ -318,7 +318,7 @@ async function main() {
   const merged = mergeDuplicates(present)
       .sort((a, b) => a.name.localeCompare(b.name, 'nl') || a.id.localeCompare(b.id));
   const output = {updated: today, listed: listed.length, stores: merged};
-  // One record per line keeps the diff of a monthly update readable.
+  // One record per line keeps the diff of a weekly update readable.
   const body = merged.map((store) => JSON.stringify(store)).join(',\n');
   await fs.writeFile(STORES_FILE,
       `{"updated":"${output.updated}","listed":${output.listed},"stores":[\n${body}\n]}\n`);

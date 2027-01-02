@@ -33,7 +33,7 @@ const GENERIC_WORDS = new Set([
 ]);
 
 /** Decodes the HTML entities that occur on the crawled pages. */
-export function decodeEntities(text) {
+function decodeEntities(text) {
   return text.replace(/&(#x?[\da-f]+|[a-z]+);/gi, (match, code) => {
     if (code[0] !== '#') return ENTITIES[code.toLowerCase()] ?? match;
     const isHex = code[1].toLowerCase() === 'x';
@@ -57,7 +57,7 @@ export function normalizePostcode(value) {
 }
 
 /** Title-cases an all-caps Dutch place name: "DEN HAAG" -> "Den Haag". */
-export function placeCase(value) {
+function placeCase(value) {
   const small = new Set(['aan', 'de', 'den', 'der', 'en', 'het', 'op', 'van',
     'bij', 'in', 'ter', 'ten', 'a/d']);
   return value.trim().toLowerCase().split(/\s+/).map((word, index) => {
